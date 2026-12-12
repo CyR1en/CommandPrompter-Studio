@@ -1,0 +1,437 @@
+@font-face {
+  font-family: "Game";
+  src: url(/minecraft/glyphs.woff2) format("woff2");
+  font-display: swap;
+}
+.minecraft,
+.mc-item-tip {
+  font-family: "Game", monospace;
+  font-size: 8px;
+  line-height: 1;
+  font-weight: 400;
+  font-synthesis: weight style;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  image-rendering: pixelated;
+  text-shadow: 1px 1px #000a;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-align: center;
+  color: white;
+  letter-spacing: 0;
+}
+.minecraft {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+}
+.minecraft :is(input, textarea, button) {
+  font: inherit;
+  text-shadow: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+.minecraft button:focus-visible {
+  outline: white solid 1px;
+}
+.minecraft input::selection {
+  color: white;
+  background: #0000cc;
+}
+.minecraft .mc-window {
+  position: relative;
+  width: 176px;
+  height: 166px;
+  color: #404040;
+  text-shadow: none;
+  image-rendering: pixelated;
+}
+.mc-title {
+  position: absolute;
+  white-space: pre;
+  pointer-events: none;
+}
+.mc-chest,
+.mc-anvil {
+  background-image: url(/minecraft/generic_54.png);
+  background-repeat: no-repeat;
+}
+.mc-anvil {
+  background-image: url(/minecraft/anvil.png);
+}
+.mc-anvil-field {
+  position: absolute;
+  left: 59px;
+  top: 20px;
+  width: 110px;
+  height: 16px;
+  background-image: url(/minecraft/text_field.png);
+}
+.mc-anvil-field input {
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  display: block;
+  width: 103px;
+  height: 8px;
+  line-height: 8px;
+  text-align: left;
+  color: white;
+  text-shadow: 1px 1px #3f3f3f;
+  caret-color: white;
+}
+.minecraft .mc-slot {
+  position: absolute;
+  height: 16px;
+  width: 16px;
+  display: block;
+  color: white;
+  user-select: none;
+}
+.mc-slot::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.mc-slot:hover::after,
+.mc-slot:focus-visible::after {
+  background: #ffffff75;
+  box-shadow: 0 0 0 1px #fff9;
+}
+.mc-durability {
+  position: absolute;
+  background: black;
+  width: 13px;
+  height: 2px;
+  left: 2px;
+  bottom: 1px;
+}
+.mc-durability span {
+  display: block;
+  height: 1px;
+}
+.mc-item-tip {
+  position: fixed;
+  z-index: 1000;
+  background: #100010f4;
+  overflow: hidden;
+  padding: 0.4em 0.5em;
+  border: 0.125em solid #28085f;
+  border-image: linear-gradient(#5000ff50, #28007f50) 1;
+  box-shadow: 0 0 0 0.125em #100010f4;
+  color: white;
+  text-align: left;
+  text-shadow: 0.125em 0.125em #333;
+  line-height: 1.2;
+  pointer-events: none;
+  width: max-content;
+}
+.mc-item-tip > div {
+  margin-top: 0.2em;
+  color: #a0a0a0;
+}
+.mc-count {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  color: white;
+  text-shadow: 1px 1px #333;
+}
+.minecraft .mc-button {
+  display: block;
+  width: 200px;
+  height: 20px;
+  border: 3px solid transparent;
+  border-image: url(/minecraft/button.png) 3 fill repeat;
+  text-align: center;
+  line-height: 14px;
+  padding: 0 1px;
+  color: white;
+  text-shadow: 1px 1px #303030;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.minecraft .mc-button:is(:hover, :focus-visible) {
+  border-image-source: url(/minecraft/button_highlighted.png);
+  outline: 0;
+}
+.mc-sign {
+  position: relative;
+  width: 200px;
+  height: 164px;
+  padding-top: 20px;
+}
+.mc-sign-board {
+  width: 120px;
+  height: 60px;
+  background: url(/minecraft/oak.png) -10px -10px/320px 160px;
+  margin: 14px auto 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 0 1px 0 #231a1180;
+}
+.mc-sign-board input {
+  width: 112px;
+  display: block;
+  height: 8px;
+  color: #000;
+  text-shadow: none;
+  text-align: center;
+}
+.mc-sign-board input:focus {
+  background: #fff1;
+}
+.mc-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+}
+.mc-dialog-title,
+.mc-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  white-space: pre-wrap;
+  flex: none;
+  min-height: 33px;
+  gap: 4px;
+  padding: 5px;
+  background: #0003;
+}
+.mc-dialog-title {
+  box-shadow:
+    0 1px #0009,
+    0 2px #ffffff30;
+}
+.mc-footer {
+  box-shadow:
+    0 -1px #ffffff30,
+    0 -2px #0009;
+}
+.mc-footer .mc-button {
+  max-width: calc(50% - 2px);
+}
+.mc-dialog-body {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px;
+  overflow: auto;
+  line-height: 1.2;
+  scrollbar-width: thin;
+}
+.mc-dialog-body > * {
+  flex: none;
+}
+.mc-dialog-body > :first-child {
+  margin-top: auto;
+}
+.mc-dialog-body > :last-child {
+  margin-bottom: auto;
+}
+.mc-actions {
+  display: grid;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+.mc-actions .mc-button {
+  width: 100%;
+}
+.mc-body-item {
+  position: relative;
+  margin: 4px;
+}
+.mc-input-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  max-width: 100%;
+}
+.mc-input-label .mc-textbox {
+  border: 1px solid #a0a0a0;
+  background: black;
+  color: #e0e0e0;
+  padding: 4px;
+  font: inherit;
+  height: 20px;
+  resize: none;
+  line-height: 9px;
+}
+.mc-input-label .mc-textbox:focus {
+  border-color: white;
+}
+.mc-slider {
+  position: relative;
+  width: 200px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+}
+.mc-slider input {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  background-image: url(/minecraft/slider.png);
+  cursor: pointer;
+}
+.mc-slider span {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mc-slider input::-webkit-slider-thumb {
+  appearance: none;
+  background: url(/minecraft/slider_handle.png) center/100% 100%;
+  width: 8px;
+  height: 20px;
+}
+.mc-slider input::-moz-range-thumb {
+  border: 0;
+  border-radius: 0;
+  background: url(/minecraft/slider_handle.png) center/100% 100%;
+  width: 8px;
+  height: 20px;
+}
+.mc-slider input:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  background-image: url(/minecraft/slider_handle_highlighted.png);
+}
+.mc-chat {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  position: relative;
+}
+.mc-chat-log {
+  position: absolute;
+  bottom: 42px;
+  left: 2px;
+  width: min(320px, 98%);
+  background: #0008;
+  line-height: 9px;
+  padding: 1px 2px;
+}
+.mc-chat-log button:hover,
+.mc-chat-log button:focus-visible {
+  text-decoration: underline;
+}
+.mc-chat form {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  right: 2px;
+}
+.mc-chat form input {
+  width: 100%;
+  background: #0008;
+  padding: 2px;
+  height: 12px;
+}
+.mc-crosshair {
+  background: url(/minecraft/crosshair.png) center/100% 100%;
+  width: 15px;
+  height: 15px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.mc-hud {
+  position: absolute;
+  bottom: 0;
+  width: 182px;
+  height: 39px;
+  left: 50%;
+  margin-left: -91px;
+}
+.mc-hotbar {
+  background-image: url(/minecraft/hotbar.png);
+  position: absolute;
+  bottom: 0;
+  height: 22px;
+  width: 182px;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+}
+.mc-hotbar::before {
+  position: absolute;
+  content: "";
+  width: 24px;
+  height: 23px;
+  top: -1px;
+  left: -1px;
+  background: url(/minecraft/hotbar_selection.png);
+}
+.mc-hotbar > span {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.mc-hearts,
+.mc-food {
+  position: absolute;
+  top: 0;
+  width: 81px;
+  height: 9px;
+  background-image: url(/minecraft/heart-full.png), url(/minecraft/heart-container.png);
+  background-size: 8px 9px;
+}
+.mc-food {
+  right: 0;
+  background-image: url(/minecraft/food_full.png), url(/minecraft/food_empty.png);
+}
+.mc-xp {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: url(/minecraft/experience_bar_background.png);
+}
+.mc-xp span {
+  display: block;
+  width: 67%;
+  height: 5px;
+  background: url(/minecraft/experience_bar_progress.png);
+}
+.mc-level {
+  position: absolute;
+  top: 4px;
+  width: 100%;
+  color: #80ff20;
+  text-align: center;
+  text-shadow:
+    1px 0 black,
+    -1px 0 black,
+    0 1px black,
+    0 -1px black;
+}
+.mc-before-title {
+  text-align: center;
+  line-height: 1.3;
+  font-size: 32px;
+  text-shadow: 4px 4px #0008;
+}
+.mc-before-title small {
+  display: block;
+  font-size: 16px;
+  text-shadow: 2px 2px #0008;
+}

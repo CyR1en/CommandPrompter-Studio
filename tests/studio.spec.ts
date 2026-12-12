@@ -1,0 +1,360 @@
+import { expect, test, type Page, type Locator, type TestInfo } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { templates } from "../src/templates";
+import { exportText, parseFile, serialize } from "../src/model";
+
+const errors = new WeakMap<Page, string[]>();
+const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true });
+const select = (p: Page, id: string) => button(p, "Select " + id).click();
+const editor = (p: Page | Locator, name: string) => p.getByLabel(name, { exact: true });
+const modal = (p: Page) => p.getByRole("dialog");
+
+test.beforeEach(async ({ page }) => {
+  const list: string[] = [];
+  errors.set(page, list);
+  page.on("pageerror", (e) => list.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") list.push(m.text());
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Rename Item" })).toBeVisible();
+});
+test.afterEach(async ({ page }) => {
+  expect(errors.get(page)).toEqual([]);
+});
+
+async function download(page: Page, info: TestInfo, name: string) {
+  const pending = page.waitForEvent("download");
+  await button(page, "Download file").click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe("presets.json");
+  const path = info.outputPath(name);
+  await file.saveAs(path);
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+test("live anvil, material picker, input validation and local reload", async ({ page }) => {
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('8px "Game"'))).toBeTruthy();
+  await expect(page.locator(".mc-anvil")).toHaveCSS("background-image", /anvil.png/);
+  await editor(page, "Window title").fill("My forge");
+  await expect(page.locator(".mc-anvil .mc-title").first()).toHaveText("My forge");
+  await button(page, "Format Window title").click();
+  await button(page, "Gold").click();
+  await expect(editor(page, "Window title")).toHaveValue("<gold>My forge</gold>");
+  await expect(
+    page.locator(".mc-title").first().getByText("My forge", { exact: true }).last(),
+  ).toHaveCSS("color", "rgb(255, 170, 0)");
+  await editor(page, "Initial text").fill("Aurelia");
+  await expect(editor(page, "Sample anvil answer")).toHaveValue("Aurelia");
+  await page.getByRole("button", { name: /Input item/ }).click();
+  await button(page, "Material").click();
+  await editor(page, "Find a material").fill("amethyst shard");
+  await button(page, "Amethyst Shard").click();
+  await button(page, "Aurelia").hover();
+  await expect(page.getByRole("tooltip").first()).toContainText("Type a new name");
+  await button(page, "Behavior").click();
+  await page.getByRole("combobox", { name: "Answer type" }).click();
+  await page.getByRole("option", { name: "Integer" }).click();
+  await editor(page, "Sample anvil answer").press("Enter");
+  await expect(page.getByRole("status")).toContainText("valid integer");
+  await editor(page, "Sample anvil answer").fill("27");
+  await button(page, "Paper").click();
+  await expect(page.getByRole("status")).toContainText("27");
+  await page.reload();
+  await expect(editor(page, "Initial text")).toHaveValue("Aurelia");
+  await expect(page.getByText("Amethyst Shard", { exact: true })).toBeVisible();
+});
+
+test("import a plugin file, recover from a bad import, export and undo", async ({ page }, info) => {
+  const fixture = JSON.parse(readFileSync("fixtures/presets.json", "utf8"));
+  await button(page, "Import").click();
+  await editor(page, "Paste JSON").fill('{"prompts":[');
+  await expect(page.getByRole("alert")).toContainText("Line");
+  await expect(button(page, "Replace library")).toBeDisabled();
+  await modal(page).locator("input[type=file]").setInputFiles("fixtures/presets.json");
+  await button(page, "Replace library").click();
+  await expect(button(page, "Select reason_prompt")).toBeVisible();
+  await button(page, "Export").click();
+  await expect(editor(page, "Exported JSON")).toContainText("reason_prompt");
+  const saved = await download(page, info, "roundtrip.json");
+  expect(saved).toEqual(fixture);
+  await button(page, "Undo").click();
+  await expect(button(page, "Select rename_item")).toBeVisible();
+  await button(page, "Redo").click();
+  await expect(button(page, "Select reason_prompt")).toBeVisible();
+});
+
+test("start a blank document, create, duplicate, delete, and export only the selection", async ({
+  page,
+}, info) => {
+  await button(page, "Workspace options").click();
+  await page.getByRole("menuitem", { name: "New blank library" }).click();
+  await button(page, "Start blank").click();
+  await button(page, "New preset").click();
+  await modal(page).getByRole("button", { name: /^Sign/ }).click();
+  await editor(modal(page), "Preset ID").fill("teleport_home");
+  await button(page, "Create preset").click();
+  await expect(button(page, "Select teleport_home")).toBeVisible();
+  await button(page, "Options for teleport_home").first().click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(editor(page, "Preset ID")).toHaveValue("teleport_home_copy");
+  await editor(page, "Preset ID").fill("teleport_home");
+  await button(page, "Export").click();
+  await expect(modal(page)).toContainText("Duplicate ID");
+  await expect(button(page, "Download file")).toBeDisabled();
+  await button(page, "Close").click();
+  await editor(page, "Preset ID").fill("second_home");
+  await button(page, "Export").click();
+  await button(page, "Selected preset only").click();
+  const doc = await download(page, info, "selected.json");
+  expect(doc.prompts.map((p: { id: string }) => p.id)).toEqual(["second_home"]);
+  await button(page, "Options for second_home").first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await button(page, "Delete").click();
+  await expect(button(page, "Select second_home")).toHaveCount(0);
+  await button(page, "Undo").click();
+  await expect(button(page, "Select second_home")).toBeVisible();
+});
+
+test("raw JSON editing is transactional and respects invalid drafts", async ({ page }) => {
+  await button(page, "JSON").click();
+  const code = editor(page, "Preset JSON");
+  await code.fill('{"type":"anvil"}');
+  await button(page, "Apply JSON").click();
+  await expect(page.getByRole("alert")).toContainText("id");
+  await expect(button(page, "Export")).toBeDisabled();
+  await code.fill(JSON.stringify({ ...templates.anvil, id: "buff_name", prompt_text: "Wand" }));
+  await button(page, "Apply JSON").click();
+  await expect(editor(page, "Sample anvil answer")).toHaveValue("Wand");
+  await expect(editor(page, "Preset ID")).toHaveValue("buff_name");
+  await button(page, "JSON").click();
+  await code.fill("{");
+  await button(page, "Discard edits").click();
+  await expect(editor(page, "Preset ID")).toHaveValue("buff_name");
+});
+
+test("test every prompt, including chat, sign answers, paged controls and dialogs", async ({ page }) => {
+  await select(page, "enter_reason");
+  await button(page, "[Cancel]").hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Click to cancel");
+  await editor(page, "Sample chat answer").fill("away");
+  await editor(page, "Sample chat answer").press("Enter");
+  await expect(page.getByRole("status")).toContainText("away");
+  await select(page, "set_home");
+  await editor(page, "Sample sign line 1").fill("Meadow");
+  await button(page, "Done").click();
+  await expect(page.getByRole("status")).toContainText("Meadow");
+  await select(page, "create_warp");
+  await editor(page, "Confirm tooltip").fill("<aqua>Save this warp</aqua>");
+  await button(page, "Create").hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Save this warp");
+  await expect(page.getByRole("tooltip").getByText("Save this warp")).toHaveCSS(
+    "color",
+    "rgb(85, 255, 255)",
+  );
+  await editor(page, "Warp name").fill("Bay");
+  await button(page, "Access").click();
+  await button(page, "Create").click();
+  await expect(page.getByRole("status")).toContainText("Bay · Friends · 25");
+  await select(page, "select_player");
+  await button(page, "Alex").click();
+  await expect(page.getByRole("status")).toContainText("Alex");
+  await page
+    .locator(".mc-window")
+    .getByRole("button", { name: /Search/ })
+    .click();
+  await editor(page, "Sample anvil answer").fill("Noor");
+  await editor(page, "Sample anvil answer").press("Enter");
+  await expect(button(page, "Noor")).toBeVisible();
+  await expect(button(page, "Alex")).toHaveCount(0);
+  await select(page, "choose_item");
+  await button(page, "Stone").click();
+  await expect(page.getByRole("status")).toContainText("minecraft:stone");
+  await select(page, "confirm_trade");
+  await button(page, "Accept").click();
+  await expect(page.getByRole("status")).toContainText("Confirmed");
+  await select(page, "send_message");
+  await expect(page.locator(".sample-action code")).toContainText("msg Steve");
+});
+
+test("switch scenes, zoom, use an intro title and try the full screen", async ({ page }) => {
+  await button(page, "Preview settings").click();
+  await button(page, "Plains").click();
+  await expect(page.locator(".wallpaper")).toHaveCSS("background-image", /plains.webp/);
+  await page.getByRole("switch", { name: "Show sample inventory" }).click();
+  await expect(page.locator(".mc-count")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await button(page, "Zoom in").click();
+  await expect(button(page, "125%")).toBeVisible();
+  await button(page, "Reset preview").click();
+  await expect(button(page, "100%")).toBeVisible();
+  await button(page, "Behavior").click();
+  await page.getByRole("switch", { name: "Intro title" }).click();
+  await editor(page, "Main title").fill("Hello");
+  await editor(page, "Duration").fill("300");
+  await button(page, "Preview title").click();
+  await expect(page.locator(".mc-before-title")).toContainText("Hello");
+  await button(page, "Skip title").click();
+  await button(page, "Test prompt").click();
+  await editor(modal(page), "Sample anvil answer").fill("Sky");
+  await button(modal(page), "Paper").click();
+  await expect(modal(page).getByRole("status")).toContainText("Sky");
+  await button(modal(page), "Exit full screen").click();
+  await expect(modal(page)).toHaveCount(0);
+});
+
+test("merge prevents collisions, export all ten types and exercise the action editor", async ({
+  page,
+}, info) => {
+  const all = { entries: Object.values(templates) };
+  await button(page, "Import").click();
+  await editor(page, "Paste JSON").fill(exportText(all));
+  await page.getByLabel("Add to library").check();
+  await expect(page.getByRole("alert")).toContainText("already in your library");
+  await page.getByLabel("Replace library").check();
+  await button(page, "Replace library").click();
+  await select(page, "trade_request");
+  await editor(page, "Request message").fill("Please approve {player}");
+  await expect(page.locator(".mc-chat-log")).toContainText("Please approve Steve");
+  await select(page, "check_amount");
+  await page.getByRole("switch", { name: "If false" }).click();
+  await page.getByLabel("Command", { exact: true }).last().fill("msg {player} Minimum not met");
+  await button(page, "Export").click();
+  const saved = await download(page, info, "all-kinds.json");
+  const doc = serialize(parseFile(JSON.stringify(saved)));
+  expect(doc.prompts).toHaveLength(7);
+  expect(doc.post_commands).toHaveLength(1);
+  expect(doc.approval_gates?.[0].message).toBe("Please approve {player}");
+  expect(doc.conditional_post_commands?.[0].if_false?.command).toContain("Minimum");
+});
+
+test("phone layout has no sideways scrolling and supports drawer navigation", async ({ page }) => {
+  for (const width of [320, 375, 390, 430, 768, 1081, 1280]) {
+    await page.setViewportSize({ width, height: 780 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+      .toBe(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Browse presets").click();
+  await editor(page, "Search presets").fill("sign");
+  await select(page, "set_home");
+  await expect(editor(page, "Sample sign line 1")).toBeVisible();
+  await editor(page, "Line 1").fill("Home");
+  await expect(editor(page, "Sample sign line 1")).toHaveValue("Home");
+  await button(page, "Export").click();
+  await expect(button(page, "Download file")).toBeInViewport();
+});
+
+test("unscaled anvil geometry and game assets are present in the release", async ({ page }) => {
+  await expect(page.locator(".mc-anvil")).toBeVisible();
+  const metrics = await page.evaluate(async () => {
+    await document.fonts.load('8px "Game"', "Rename Item");
+    const game = document.querySelector<HTMLElement>(".minecraft")!;
+    const frame = game.getBoundingClientRect();
+    const ratio = frame.width / 176;
+    const measure = (selector: string) => {
+      const box = game.querySelector(selector)!.getBoundingClientRect();
+      return [box.left - frame.left, box.top - frame.top, box.width, box.height].map((n) =>
+        Math.round(n / ratio),
+      );
+    };
+    const resources = await Promise.all(
+      ["items.webp", "anvil.png", "text_field.png"].map(async (file) => {
+        const img = new Image();
+        img.src = "/minecraft/" + file;
+        await img.decode();
+        return img.naturalWidth;
+      }),
+    );
+    return {
+      height: Math.round(frame.height / ratio),
+      font: document.fonts.check('8px "Game"'),
+      left: measure("button[aria-label=Excalibur]"),
+      right: measure("button[aria-label=Cancel]"),
+      result: measure("button[aria-label=Paper]"),
+      field: measure(".mc-anvil-field"),
+      resources,
+    };
+  });
+  expect(metrics).toMatchObject({
+    height: 166,
+    font: true,
+    left: [27, 47, 16, 16],
+    right: [76, 47, 16, 16],
+    result: [134, 47, 16, 16],
+    field: [59, 20, 110, 16],
+  });
+  expect(metrics.resources.every((n) => n > 0)).toBe(true);
+});
+
+test("dialog builder changes the sample, reorders inputs and exports action buttons", async ({
+  page,
+}, info) => {
+  await select(page, "create_warp");
+  await button(page, "Add input").click();
+  await editor(page, "Label").fill("Destination");
+  await page.getByRole("combobox", { name: "Input type" }).click();
+  await page.getByRole("option", { name: "Choice" }).click();
+  await editor(page, "Choices").fill("Hills\nRiver");
+  await button(page, "Move up").click();
+  await button(page, "Destination").click();
+  await expect(button(page, "Destination")).toContainText("River");
+  await page.getByRole("combobox", { name: "Layout" }).click();
+  await page.getByRole("option", { name: "Action buttons" }).click();
+  await button(page, "Add action").click();
+  await editor(page, "Action label").fill("<aqua>Travel</aqua>");
+  await editor(page, "Return value").fill("travel");
+  await page.getByRole("switch", { name: "Use tab completion" }).click();
+  await page.getByRole("switch", { name: "Use tab completion" }).click();
+  await page.getByRole("combobox", { name: "Layout" }).click();
+  await page.getByRole("option", { name: "Form with confirmation" }).click();
+  await expect(button(page, "Destination")).toContainText("Hills");
+  await expect(page.locator(".mc-dialog-body").getByRole("button").nth(1)).toHaveAccessibleName(
+    "Destination",
+  );
+  await page.getByRole("combobox", { name: "Layout" }).click();
+  await page.getByRole("option", { name: "Action buttons" }).click();
+  await button(page.getByRole("main"), "Travel").click();
+  await expect(page.getByRole("status")).toContainText("Sample answer · travel");
+  await button(page, "Export").click();
+  await button(page, "Selected preset only").click();
+  const result = await download(page, info, "actions.json");
+  expect(result.prompts[0].dialog_type.actions[2].return).toBe("travel");
+  expect(result.prompts[0].base.inputs).toBeUndefined();
+});
+
+test("type conversion preserves common behavior and undo restores the prior screen", async ({
+  page,
+}) => {
+  await button(page, "Behavior").click();
+  await editor(page, "Timeout").fill("25");
+  await button(page, "General").click();
+  await page.getByRole("combobox", { name: "Prompt type" }).click();
+  await page.getByRole("option", { name: "Chat" }).click();
+  await button(page, "Change type").click();
+  await expect(editor(page, "Preset ID")).toHaveValue("rename_item");
+  await expect(editor(page, "Prompt text")).toHaveValue("Excalibur");
+  await button(page, "Behavior").click();
+  await expect(editor(page, "Timeout")).toHaveValue("25");
+  await button(page, "Undo").click();
+  await expect(editor(page, "Sample anvil answer")).toHaveValue("Excalibur");
+});
+
+test("keyboard navigation and clipboard copy the actual preset tag", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Clipboard access uses Chromium's isolated context permission");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("/");
+  await editor(page, "Search presets").fill("trade");
+  await editor(page, "Search presets").press("Enter");
+  await expect(editor(page, "Preset ID")).toHaveValue("confirm_trade");
+  await button(page, "Copy preset tag").click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("<@confirm_trade>");
+  await page.keyboard.press("Control+s");
+  await expect(modal(page)).toContainText("Export presets");
+});

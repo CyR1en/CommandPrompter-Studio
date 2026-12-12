@@ -1,0 +1,12 @@
+*
+!package*.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!deploy/nginx.conf
+!src/
+src/generated
+!scripts/*.mjs
+!fixtures/
+!public/
+public/minecraft

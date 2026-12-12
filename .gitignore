@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.cache/
+public/minecraft/
+src/generated/
+playwright-report/
+test-results/

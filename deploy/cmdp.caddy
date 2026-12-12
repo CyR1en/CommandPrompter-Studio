@@ -1,0 +1,5 @@
+cmdp.cyr1en.dev {
+	import common_headers
+	encode zstd gzip
+	reverse_proxy cmdp-studio:8080
+}
