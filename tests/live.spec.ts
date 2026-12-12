@@ -243,8 +243,17 @@ test.describe("isolated live server", () => {
       await button(page, "Undo").click();
       await expect(field(page, "Window title")).not.toHaveValue("Local only");
       await paper.wait(/Studio disconnected/);
+
+      // The same preset in the same position must still have a separate sample per workspace.
+      await button(page, "Import").click();
+      await field(page, "Paste JSON").fill(JSON.stringify(doc().prompts[0]));
+      await button(page, "Replace library").click();
+      const sample = field(page, "Sample chat answer");
+      await sample.fill("Local sample");
       await page.goto(await paper.invite());
       await confirm();
+      await expect(sample).toHaveValue("");
+      await sample.fill("Server sample");
       expect(new URL(page.url()).hash).toBe("");
       paper.command("cmdp studio status");
       const status = await paper.wait(/Studio is connected .*Server ID ([0-9a-f]{8})\./);
@@ -261,6 +270,7 @@ test.describe("isolated live server", () => {
       await button(page, "Actions pending").click();
       await expect(modal(page)).toContainText("aren’t active yet");
       await button(page, "Done").click();
+      await expect(sample).toHaveValue("Server sample");
       await button(page, "Select rename_item_prompt").click();
       await field(page, "Window title").fill("Harmless prompt");
       await page.keyboard.press("Control+s");
@@ -277,6 +287,12 @@ test.describe("isolated live server", () => {
 
       paper.command("cmdp reload");
       await expect(button(page, "Reconnect")).toBeVisible();
+      await button(page, "Select reason_prompt").click();
+      await sample.fill("Server draft sample");
+      await button(page, "Server connection").click();
+      await button(page, "Leave draft").click();
+      await expect(button(page, "Connect server")).toBeVisible();
+      await expect(sample).toHaveValue("");
       expect(errors).toEqual([]);
     } finally {
       await paper.stop();

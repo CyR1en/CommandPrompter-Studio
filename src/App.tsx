@@ -367,7 +367,7 @@ export default function App({ invitation }: { invitation?: string }) {
                 draft={code}
                 showTitle={!!intro}
                 stopTitle={() => play(0)}
-                resetSignal={index}
+                sessionKey={(live.base?.instance ?? "local") + ":" + index}
                 previewLabel={
                   serverMode
                     ? live.dirty || live.stale || !live.online

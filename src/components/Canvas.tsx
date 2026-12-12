@@ -190,7 +190,7 @@ export function Canvas({
   draft,
   showTitle,
   stopTitle,
-  resetSignal,
+  sessionKey,
   previewLabel = "Live",
 }: {
   p: Preset;
@@ -200,7 +200,7 @@ export function Canvas({
   draft: (v: CodeDraft | null) => void;
   showTitle: boolean;
   stopTitle: () => void;
-  resetSignal: number;
+  sessionKey: string;
   previewLabel?: string;
 }) {
   const [settings, change] = useState<Settings>({
@@ -226,7 +226,7 @@ export function Canvas({
   useEffect(() => {
     feedback(undefined);
     setError("");
-  }, [p]);
+  }, [p, sessionKey]);
   function answer(value: SampleValue) {
     feedback(sampleFeedback(p, value));
   }
@@ -430,11 +430,11 @@ export function Canvas({
         </div>
       )}
       {visual ? (
-        <PreviewSession key={resetSignal} preset={p} reset={reset} onEdit={() => feedback(undefined)}>
+        <PreviewSession key={sessionKey} preset={p} reset={reset} onEdit={() => feedback(undefined)}>
           {(!code || expanded) && scene()}
         </PreviewSession>
       ) : (
-        !code && <SampleCommand p={p} />
+        !code && <SampleCommand key={sessionKey} p={p} />
       )}
       <div className="reference">
         <span>
