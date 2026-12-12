@@ -192,7 +192,7 @@ export function LibraryPanel({
               {open &&
                 list.map(({ p, i }) => (
                   <div
-                    key={i}
+                    key={ws.entryKeys[i]}
                     className={
                       "list-entry" +
                       (ws.index === i ? " chosen" : "") +

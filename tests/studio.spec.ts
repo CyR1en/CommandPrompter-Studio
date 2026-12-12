@@ -110,6 +110,30 @@ test("reloading a library keeps the sample until the active preset changes", asy
   await expect(sample).toHaveValue("Cloud");
 });
 
+test("renaming a command keeps sample answers private to the selected entry", async ({ page }) => {
+  await select(page, "send_message");
+  const answers = page.getByRole("textbox", { name: "Sample answers · one per line" });
+  const id = editor(page, "Preset ID");
+  await answers.fill("41\nBlue");
+  await id.fill("announce");
+  await expect(answers).toHaveValue("41\nBlue");
+  await button(page, "Undo").click();
+  await expect(id).toHaveValue("send_message");
+  await expect(answers).toHaveValue("41\nBlue");
+  await button(page, "Redo").click();
+  await expect(id).toHaveValue("announce");
+  await expect(answers).toHaveValue("41\nBlue");
+
+  await button(page, "Options for announce").first().click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(answers).toHaveValue("25");
+  await answers.fill("Copy only");
+  await id.fill("announce");
+  await expect(answers).toHaveValue("Copy only");
+  await button(page, "Select announce").first().click();
+  await expect(answers).toHaveValue("25");
+});
+
 test("moving a preset or deleting an earlier entry keeps only the active sample", async ({ page }) => {
   async function action(id: string, name: string) {
     await button(page, "Options for " + id)
@@ -139,6 +163,8 @@ test("moving a preset or deleting an earlier entry keeps only the active sample"
   const chat = editor(page, "Sample chat answer");
   await chat.fill("Away");
   await action("enter_reason", "Move up");
+  await expect(chat).toHaveValue("Away");
+  await editor(page, "Preset ID").fill("absence");
   await expect(chat).toHaveValue("Away");
 });
 

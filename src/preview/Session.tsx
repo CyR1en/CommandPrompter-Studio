@@ -29,8 +29,10 @@ export function PreviewSession({
   const [sample, set] = useState<Sample>();
   const previous = useRef({ preset, reset });
   useLayoutEffect(() => {
-    // A library refresh can rebuild the same preset with a different property order.
-    if (previous.current.reset !== reset || !equal(previous.current.preset, preset)) set(undefined);
+    // Renaming the selected entry leaves its preview unchanged.
+    const before = previous.current.preset;
+    const renamed = before.id === preset.id ? before : { ...before, id: preset.id };
+    if (previous.current.reset !== reset || !equal(renamed, preset)) set(undefined);
     previous.current = { preset, reset };
   }, [preset, reset]);
   function edit(patch: Sample) {
