@@ -23,6 +23,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { isPrompt, parseEntry, pretty, rawEntry, reference, type Preset, type Prompt } from "../model";
 import { titleCase, types } from "../templates";
 import { Stage, type Scene, type Settings } from "../preview/Stage";
+import { PreviewSession } from "../preview/Session";
 import { sampleFeedback, type SampleFeedback, type SampleValue } from "../preview/answers";
 import { IconButton, Material, Switch } from "./Controls";
 import { CopyButton } from "./Library";
@@ -136,9 +137,9 @@ function SceneOptions({
     </Popover.Root>
   );
 }
-function SampleCommand({ p }: { p: Exclude<Preset, Prompt> }) {
+function SampleCommand({ p, hidden }: { p: Exclude<Preset, Prompt>; hidden: boolean }) {
   const [value, set] = useState("25");
-  if (p.type === "approval_gate") return null;
+  if (hidden || p.type === "approval_gate") return null;
   const conditional = p.type === "conditional_post_command";
   return (
     <div className="sample-action">
@@ -189,7 +190,7 @@ export function Canvas({
   draft,
   showTitle,
   stopTitle,
-  resetSignal,
+  sessionKey,
   previewLabel = "Live",
 }: {
   p: Preset;
@@ -199,7 +200,7 @@ export function Canvas({
   draft: (v: CodeDraft | null) => void;
   showTitle: boolean;
   stopTitle: () => void;
-  resetSignal: number;
+  sessionKey: string;
   previewLabel?: string;
 }) {
   const [settings, change] = useState<Settings>({
@@ -209,7 +210,9 @@ export function Canvas({
     zoom: 100,
   });
   const [result, feedback] = useState<SampleFeedback>();
-  const [expanded, expand] = useState(false);
+  const [expanded, expand] = useState<"test" | "fullscreen" | false>(false);
+  const testButton = useRef<HTMLButtonElement>(null);
+  const fullScreenButton = useRef<HTMLButtonElement>(null);
   const [reset, restart] = useState(0);
   const [error, setError] = useState("");
   const zoom = settings.zoom;
@@ -223,7 +226,7 @@ export function Canvas({
   useEffect(() => {
     feedback(undefined);
     setError("");
-  }, [p]);
+  }, [p, sessionKey]);
   function answer(value: SampleValue) {
     feedback(sampleFeedback(p, value));
   }
@@ -280,23 +283,18 @@ export function Canvas({
             <RotateCcw size={15} />
           </IconButton>
           <IconButton
+            ref={fullScreenButton}
             label={expanded ? "Exit full screen" : "Full screen"}
-            onClick={() => expand(!expanded)}
+            onClick={() => expand(expanded ? false : "fullscreen")}
           >
             {expanded ? <Shrink size={16} /> : <Maximize2 size={15} />}
           </IconButton>
         </div>
       </div>
     );
-    return (
+    const preview = (
       <div className={"scene " + (overlay ? "with-overlay" : "with-bar")}>
-        <Stage
-          p={p}
-          settings={settings}
-          reset={reset + resetSignal}
-          answer={answer}
-          showTitle={showTitle}
-        >
+        <Stage p={p} settings={settings} reset={reset} answer={answer} showTitle={showTitle}>
           {overlay && !result && !showTitle && (
             <span className={"live glass" + (previewLabel === "Draft" ? " draft" : "")}>
               <i />
@@ -331,6 +329,26 @@ export function Canvas({
         </Stage>
         {!overlay && bar}
       </div>
+    );
+    if (!expanded) return preview;
+    return (
+      <Dialog.Root open onOpenChange={() => expand(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="scrim" />
+          <Dialog.Content
+            className="theater"
+            aria-describedby={undefined}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              const opener = expanded === "test" ? testButton : fullScreenButton;
+              opener.current?.focus({ preventScroll: true });
+            }}
+          >
+            <Dialog.Title className="sr-only">Test prompt</Dialog.Title>
+            {preview}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     );
   }
   return (
@@ -368,7 +386,7 @@ export function Canvas({
           </button>
         </div>
       </div>
-      {code ? (
+      {code && (
         <div className="code-pane">
           <div className="code-bar">
             <span>
@@ -410,10 +428,13 @@ export function Canvas({
             </button>
           </div>
         </div>
-      ) : visual ? (
-        scene()
+      )}
+      {visual ? (
+        <PreviewSession key={sessionKey} preset={p} reset={reset} onEdit={() => feedback(undefined)}>
+          {(!code || expanded) && scene()}
+        </PreviewSession>
       ) : (
-        <SampleCommand p={p} />
+        <SampleCommand key={sessionKey} p={p} hidden={!!code} />
       )}
       <div className="reference">
         <span>
@@ -425,23 +446,12 @@ export function Canvas({
           <CopyButton label="Copy preset tag" copy={() => copy(reference(p), "Preset tag copied")} />
         </div>
         {visual && (
-          <button className="test-button" type="button" onClick={() => expand(true)}>
+          <button className="test-button" type="button" ref={testButton} onClick={() => expand("test")}>
             <Focus size={16} />
             Test prompt
           </button>
         )}
       </div>
-      {expanded && (
-        <Dialog.Root open onOpenChange={(v) => expand(v)}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="scrim" />
-            <Dialog.Content className="theater" aria-describedby={undefined}>
-              <Dialog.Title className="sr-only">Test prompt</Dialog.Title>
-              {scene()}
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      )}
     </main>
   );
 }

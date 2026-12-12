@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Locator, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import { templates } from "../src/templates";
 import { exportText, parseFile, serialize } from "../src/model";
 
@@ -90,6 +91,83 @@ test("import a plugin file, recover from a bad import, export and undo", async (
   await expect(button(page, "Select reason_prompt")).toBeVisible();
 });
 
+test("reloading a library keeps the sample until the active preset changes", async ({ page }) => {
+  const sample = editor(page, "Sample anvil answer");
+  await sample.fill("Sky");
+  async function replace(prompt: typeof templates.anvil) {
+    await button(page, "Import").click();
+    await editor(page, "Paste JSON").fill(JSON.stringify({ prompts: [prompt, templates.chat] }));
+    await button(page, "Replace library").click();
+    await expect(modal(page)).toHaveCount(0);
+  }
+  await replace(templates.anvil);
+  await expect(sample).toHaveValue("Sky");
+  await replace({ ...templates.anvil, prompt_text: "Cloud" });
+  await expect(sample).toHaveValue("Cloud");
+  await sample.fill("Moon");
+  await select(page, "enter_reason");
+  await select(page, "rename_item");
+  await expect(sample).toHaveValue("Cloud");
+});
+
+test("renaming a command keeps sample answers private to the selected entry", async ({ page }) => {
+  await select(page, "send_message");
+  const answers = page.getByRole("textbox", { name: "Sample answers · one per line" });
+  const id = editor(page, "Preset ID");
+  await answers.fill("41\nBlue");
+  await id.fill("announce");
+  await expect(answers).toHaveValue("41\nBlue");
+  await button(page, "Undo").click();
+  await expect(id).toHaveValue("send_message");
+  await expect(answers).toHaveValue("41\nBlue");
+  await button(page, "Redo").click();
+  await expect(id).toHaveValue("announce");
+  await expect(answers).toHaveValue("41\nBlue");
+
+  await button(page, "Options for announce").first().click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(answers).toHaveValue("25");
+  await answers.fill("Copy only");
+  await id.fill("announce");
+  await expect(answers).toHaveValue("Copy only");
+  await button(page, "Select announce").first().click();
+  await expect(answers).toHaveValue("25");
+});
+
+test("moving a preset or deleting an earlier entry keeps only the active sample", async ({ page }) => {
+  async function action(id: string, name: string) {
+    await button(page, "Options for " + id)
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    if (name === "Delete") await button(modal(page), "Delete").click();
+  }
+  await select(page, "send_message");
+  const answers = page.getByRole("textbox", { name: "Sample answers · one per line" });
+  await answers.fill("41\nBlue");
+  await action("rename_item", "Delete");
+  await expect(answers).toHaveValue("41\nBlue");
+  await button(page, "Undo").click();
+  await button(page, "JSON").click();
+  await button(page, "Back to preview").click();
+  await expect(answers).toHaveValue("41\nBlue");
+  await action("send_message", "Duplicate");
+  await expect(answers).toHaveValue("25");
+  await answers.fill("Copy only");
+  await action("send_message_copy", "Move up");
+  await expect(answers).toHaveValue("Copy only");
+  await action("send_message_copy", "Delete");
+  await expect(answers).toHaveValue("25");
+
+  await select(page, "enter_reason");
+  const chat = editor(page, "Sample chat answer");
+  await chat.fill("Away");
+  await action("enter_reason", "Move up");
+  await expect(chat).toHaveValue("Away");
+  await editor(page, "Preset ID").fill("absence");
+  await expect(chat).toHaveValue("Away");
+});
+
 test("start a blank document, create, duplicate, delete, and export only the selection", async ({
   page,
 }, info) => {
@@ -146,6 +224,8 @@ test("test every prompt, including chat, sign answers, paged controls and dialog
   await editor(page, "Sample chat answer").fill("away");
   await editor(page, "Sample chat answer").press("Enter");
   await expect(page.getByRole("status")).toContainText("away");
+  await editor(page, "Sample chat answer").fill("back");
+  await expect(page.getByRole("status")).toHaveCount(0);
   await select(page, "set_home");
   await editor(page, "Sample sign line 1").fill("Meadow");
   await button(page, "Done").click();
@@ -160,7 +240,10 @@ test("test every prompt, including chat, sign answers, paged controls and dialog
   );
   await editor(page, "Warp name").fill("Bay");
   await button(page, "Access").click();
-  await button(page, "Create").click();
+  await button(page, "Full screen").click();
+  await expect(editor(modal(page), "Warp name")).toHaveValue("Bay");
+  await button(modal(page), "Create").click();
+  await button(modal(page), "Exit full screen").click();
   await expect(page.getByRole("status")).toContainText("Bay · Friends · 25");
   await select(page, "select_player");
   await button(page, "Alex").click();
@@ -201,12 +284,95 @@ test("switch scenes, zoom, use an intro title and try the full screen", async ({
   await button(page, "Preview title").click();
   await expect(page.locator(".mc-before-title")).toContainText("Hello");
   await button(page, "Skip title").click();
+  await editor(page, "Sample anvil answer").fill("Cloud");
   await button(page, "Test prompt").click();
+  await expect(editor(modal(page), "Sample anvil answer")).toHaveValue("Cloud");
   await editor(modal(page), "Sample anvil answer").fill("Sky");
   await button(modal(page), "Paper").click();
   await expect(modal(page).getByRole("status")).toContainText("Sky");
   await button(modal(page), "Exit full screen").click();
   await expect(modal(page)).toHaveCount(0);
+  await expect(button(page, "Test prompt")).toBeFocused();
+  await expect(editor(page, "Sample anvil answer")).toHaveValue("Sky");
+  await button(page, "JSON").click();
+  await button(page, "Back to preview").click();
+  await expect(editor(page, "Sample anvil answer")).toHaveValue("Sky");
+  await expect(page.getByRole("status")).toContainText("Sky");
+  await button(page, "Reset preview").click();
+  await expect(editor(page, "Sample anvil answer")).toHaveValue("Excalibur");
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true });
+  test("the anvil field covers the red placeholder at fractional scale", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 720 });
+    await button(page, "Zoom out").tap();
+    await button(page, "Zoom out").tap();
+    await expect(button(page, "50%")).toBeVisible();
+    // Inspect the painted edges too. Layout rectangles can agree while textures round differently.
+    const { x, y, width, height } = (await page.locator(".mc-anvil-field").boundingBox())!;
+    const shot = await page.screenshot({
+      clip: { x: x - 2, y: y - 2, width: width + 4, height: height + 4 },
+    });
+    const rgb = await sharp(shot).removeAlpha().raw().toBuffer();
+    let red = 0;
+    for (let i = 0; i < rgb.length; i += 3) {
+      if (rgb[i] > 230 && rgb[i + 1] < 25 && rgb[i + 2] < 25) red++;
+    }
+    expect(red).toBe(0);
+  });
+
+  test("browsing leaves the keyboard closed and the search shortcut focuses the field", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await button(page, "Browse presets").tap();
+    await expect(modal(page)).toBeFocused();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await button(page, "Close presets").tap();
+    await page.keyboard.press("/");
+    await expect(editor(page, "Search presets")).toBeFocused();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(modal(page)).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 740 });
+    await expect(button(page, "Browse presets")).toBeVisible();
+    await expect(modal(page)).toHaveCount(0);
+  });
+
+  test("landscape safe areas leave room for chat and dialog controls after submitting", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "Safe area emulation requires CDP");
+    await select(page, "enter_reason");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const client = await page.context().newCDPSession(page);
+    await client.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { left: 47, right: 47, bottom: 21 },
+    });
+    await button(page, "Full screen").tap();
+    const controls = page.locator(".theater .scene-controls");
+    await expect(controls).toBeVisible();
+    const bar = (await controls.boundingBox())!;
+    expect(bar.x).toBeGreaterThanOrEqual(47);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(844 - 47);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(390 - 21);
+    await button(page, "Exit full screen").tap();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    for (let i = 0; i < 3; i++) await button(page, "Zoom in").tap();
+    const input = editor(page, "Sample chat answer");
+    await input.fill("Landscape");
+    await input.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Landscape");
+    await expect(input).toBeInViewport({ ratio: 0.99 });
+    await button(page, "Browse presets").tap();
+    await select(page, "create_warp");
+    await button(page, "Create").tap();
+    await expect(page.getByRole("status")).toBeVisible();
+    await expect(page.locator(".mc-footer")).toBeInViewport({ ratio: 0.99 });
+  });
 });
 
 test("merge prevents collisions, export all ten types and exercise the action editor", async ({
@@ -245,10 +411,11 @@ test("phone layout has no sideways scrolling and supports drawer navigation", as
     expect(project!.x + project!.width, "Workspace menu at " + width).toBeLessThanOrEqual(undo!.x);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await button(page, "Browse presets").click();
   await editor(page, "Search presets").fill("sign");
   await select(page, "set_home");
-  await expect(editor(page, "Sample sign line 1")).toBeVisible();
+  await expect(page.locator(".stage")).toBeInViewport({ ratio: 1 });
   await editor(page, "Line 1").fill("Home");
   await expect(editor(page, "Sample sign line 1")).toHaveValue("Home");
   await page.setViewportSize({ width: 320, height: 568 });
@@ -264,6 +431,40 @@ test("phone layout has no sideways scrolling and supports drawer navigation", as
       });
     }),
   ).toBe(true);
+});
+
+test("player search stays centered and keeps the filter across full screen and rotation", async ({
+  page,
+}) => {
+  await select(page, "select_player");
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page
+    .locator(".mc-window")
+    .getByRole("button", { name: /Search/ })
+    .click();
+  const search = editor(page, "Sample anvil answer");
+  await search.fill("Noor");
+  for (const size of [
+    { width: 390, height: 720 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect
+      .poll(() =>
+        page.locator(".mc-anvil").evaluate((anvil) => {
+          const frame = anvil.getBoundingClientRect();
+          const viewport = anvil.closest(".mc-viewport")!.getBoundingClientRect();
+          return Math.abs(frame.top - viewport.top) + Math.abs(frame.bottom - viewport.bottom);
+        }),
+      )
+      .toBeLessThan(2);
+  }
+  await button(page, "Full screen").click();
+  await expect(editor(modal(page), "Sample anvil answer")).toHaveValue("Noor");
+  await search.press("Enter");
+  await button(page, "Exit full screen").click();
+  await expect(button(page, "Noor")).toBeVisible();
+  await expect(button(page, "Alex")).toHaveCount(0);
 });
 
 async function expectCountsInsideIcons(page: Page) {
@@ -325,7 +526,12 @@ test("preview layout keeps stack counts, long answers and zoom controls apart", 
   const slot = (await item.boundingBox())!;
   const box = (await tip.boundingBox())!;
   expect(box.y + box.height <= slot.y || box.y >= slot.y + slot.height).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await button(page, "Paper").focus();
+  await expect(tip).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(tip).toHaveCount(0);
   await select(page, "choose_item");
   await page.setViewportSize({ width: 390, height: 844 });
   for (let zoom = 100; zoom <= 175; zoom += 25) {
@@ -341,6 +547,60 @@ test("preview layout keeps stack counts, long answers and zoom controls apart", 
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.locator(".mc-window")).toBeInViewport({ ratio: 0.99 });
   await expectCountsInsideIcons(page);
+});
+
+test("chat keeps ten complete icons on each side of the level at every zoom", async ({ page }) => {
+  await select(page, "enter_reason");
+  await page.setViewportSize({ width: 430, height: 725 });
+  await expect(page.locator(".mc-level")).toHaveText("24");
+  await expect
+    .poll(() =>
+      page.locator(".mc-chat").evaluate((chat) => {
+        const box = chat.getBoundingClientRect();
+        const crosshair = chat.querySelector(".mc-crosshair")!.getBoundingClientRect();
+        const scale = chat.querySelector(".mc-hotbar")!.getBoundingClientRect().width / 182;
+        return Math.abs(crosshair.bottom - 7.5 * scale - (box.top + box.height / 2));
+      }),
+    )
+    .toBeLessThan(1);
+
+  for (let i = 0; i < 2; i++) await button(page, "Zoom out").click();
+  for (let zoom = 50; zoom <= 175; zoom += 25) {
+    if (zoom === 175) await page.setViewportSize({ width: 320, height: 568 });
+    if (zoom > 50) await button(page, "Zoom in").click();
+    await expect(button(page, zoom + "%")).toBeVisible();
+    await expectSeparateRows(page, ".mc-chat-log", ".mc-level", ".mc-xp", ".mc-hotbar", ".mc-chat form");
+    await expect(page.locator(".mc-hud")).toBeInViewport({ ratio: 0.99 });
+    const meters = await page.locator(".mc-hud").evaluate((hud) => {
+      const level = hud.querySelector(".mc-level")!.getBoundingClientRect();
+      const bar = hud.querySelector(".mc-hotbar")!.getBoundingClientRect();
+      const unit = bar.width / 182;
+      return [".mc-hearts", ".mc-food"].map((selector, i) => {
+        const meter = hud.querySelector(selector)!;
+        const row = meter.getBoundingClientRect();
+        return {
+          icons: meter.children.length,
+          width: Math.round(row.width / unit),
+          clear: i ? row.left >= level.right : row.right <= level.left,
+          complete: [...meter.children].every((sprite) => {
+            const icon = sprite.getBoundingClientRect();
+            const layers = getComputedStyle(sprite).backgroundRepeat.split(", ");
+            return (
+              Math.round(icon.width / unit) === 9 &&
+              Math.round(icon.height / unit) === 9 &&
+              layers.every((layer) => layer === "no-repeat")
+            );
+          }),
+        };
+      });
+    });
+    expect(meters).toEqual(Array(2).fill({ icons: 10, width: 81, clear: true, complete: true }));
+  }
+  // Changing only the GUI zoom must also restore the crosshair when there is room.
+  await page.setViewportSize({ width: 430, height: 725 });
+  await expect(page.locator(".mc-crosshair")).toBeHidden();
+  await button(page, "175%").click();
+  await expect(page.locator(".mc-crosshair")).toBeVisible();
 });
 
 test("preview layout separates the chat log, hotbar and answer at maximum zoom", async ({ page }) => {

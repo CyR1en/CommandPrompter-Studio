@@ -16,7 +16,7 @@ import {
 } from "../src/model";
 import { types, templates, starter, uniqueId } from "../src/templates";
 import { validate } from "../src/validation";
-import { record } from "../src/workspace";
+import { record, workspacePage } from "../src/workspace";
 import { sampleFeedback } from "../src/preview/answers";
 import { confirmationSlots, itemSlots, playerSlots } from "../src/preview/sample";
 
@@ -165,8 +165,21 @@ test("command tags use each lifecycle marker, without exporting an editor-only d
   }
 });
 
+test("workspace keys follow reordered entries and keep identical drafts separate on reload", () => {
+  const command = templates.post_command;
+  const original = workspacePage({ entries: [command] });
+  const copy = { ...command };
+  const duplicates = workspacePage({ entries: [copy, command] }, 0, original);
+  assert.equal(duplicates.entryKeys[1], original.entryKeys[0]);
+  assert.notEqual(duplicates.entryKeys[0], duplicates.entryKeys[1]);
+  const moved = workspacePage({ entries: [command, copy] }, 1, duplicates);
+  assert.deepEqual(moved.entryKeys, duplicates.entryKeys.toReversed());
+  const refreshed = workspacePage({ entries: [{ ...command }] }, 0, moved);
+  assert.ok(!moved.entryKeys.includes(refreshed.entryKeys[0]));
+});
+
 test("history merges a continuous edit to one field and keeps at most 80 undo steps", () => {
-  const base = { lib: starter(), index: 0 };
+  const base = workspacePage(starter());
   const a = record({ current: base, past: [], future: [base] }, { ...base, index: 1 }, "id", 10);
   const b = record(a, { ...base, index: 2 }, "id", 100);
   const c = record(b, { ...base, index: 3 }, "text", 150);

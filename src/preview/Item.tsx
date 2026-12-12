@@ -10,6 +10,7 @@ export function Item({ name, size = 20 }: { name: string; size?: number }) {
     width: size,
     height: size,
     backgroundImage: "url(/minecraft/items.webp)",
+    backgroundRepeat: "no-repeat",
     backgroundPosition:
       -(index % sheet.columns) * size + "px " + -Math.floor(index / sheet.columns) * size + "px",
     backgroundSize: sheet.columns * size + "px " + sheet.rows * size + "px",
