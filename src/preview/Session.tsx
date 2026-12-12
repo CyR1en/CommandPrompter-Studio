@@ -1,4 +1,5 @@
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { equal } from "../live/changes";
 import type { Preset } from "../model";
 
 type Sample = {
@@ -26,7 +27,12 @@ export function PreviewSession({
   onEdit: () => void;
 }) {
   const [sample, set] = useState<Sample>();
-  useLayoutEffect(() => set(undefined), [preset, reset]);
+  const previous = useRef({ preset, reset });
+  useLayoutEffect(() => {
+    // A library refresh can rebuild the same preset with a different property order.
+    if (previous.current.reset !== reset || !equal(previous.current.preset, preset)) set(undefined);
+    previous.current = { preset, reset };
+  }, [preset, reset]);
   function edit(patch: Sample) {
     onEdit();
     set((current) => ({ ...current, ...patch }));

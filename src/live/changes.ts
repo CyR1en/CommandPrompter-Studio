@@ -9,7 +9,7 @@ export type Changes = {
   count: number;
 };
 
-function equal(a: unknown, b: unknown): boolean {
+export function equal(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (
     !a ||

@@ -91,6 +91,25 @@ test("import a plugin file, recover from a bad import, export and undo", async (
   await expect(button(page, "Select reason_prompt")).toBeVisible();
 });
 
+test("reloading a library keeps the sample until the active preset changes", async ({ page }) => {
+  const sample = editor(page, "Sample anvil answer");
+  await sample.fill("Sky");
+  async function replace(prompt: typeof templates.anvil) {
+    await button(page, "Import").click();
+    await editor(page, "Paste JSON").fill(JSON.stringify({ prompts: [prompt, templates.chat] }));
+    await button(page, "Replace library").click();
+    await expect(modal(page)).toHaveCount(0);
+  }
+  await replace(templates.anvil);
+  await expect(sample).toHaveValue("Sky");
+  await replace({ ...templates.anvil, prompt_text: "Cloud" });
+  await expect(sample).toHaveValue("Cloud");
+  await sample.fill("Moon");
+  await select(page, "enter_reason");
+  await select(page, "rename_item");
+  await expect(sample).toHaveValue("Cloud");
+});
+
 test("start a blank document, create, duplicate, delete, and export only the selection", async ({
   page,
 }, info) => {
