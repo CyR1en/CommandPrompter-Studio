@@ -28,6 +28,9 @@ import { isPrompt, type Kind, type Prompt } from "./model";
 import { starter, templates, types } from "./templates";
 import { useWorkspace } from "./workspace";
 import { validate } from "./validation";
+import { PublishButton, ServerBadge } from "./live/ConnectionUi";
+import { ServerDialogs } from "./live/Review";
+import { useStudio } from "./live/useStudio";
 
 type Panel =
   | "import"
@@ -65,9 +68,9 @@ function convert(p: Prompt, kind: Kind): Prompt {
   return value;
 }
 
-export default function App() {
-  const ws = useWorkspace();
-  const { lib, index, active } = ws;
+export default function App({ invitation }: { invitation?: string }) {
+  const local = useWorkspace();
+  const remote = useWorkspace(false);
   const [panel, open] = useState<Panel | null>(null);
   const [sheet, drawer] = useState(false);
   const [query, filter] = useState("");
@@ -77,6 +80,19 @@ export default function App() {
   const [draft, code] = useState<CodeDraft | null>(null);
   const [intro, play] = useState(0);
   const dirty = !!draft && draft.text !== draft.source;
+  const live = useStudio(
+    remote,
+    invitation,
+    (text, error = false) => notify({ text, error }),
+    dirty || !!panel || sheet,
+  );
+  const serverMode = !!live.base;
+  const ws = serverMode ? remote : local;
+  const { lib, index, active } = ws;
+  const changed = useMemo(
+    () => live.delta && new Set(live.delta.entries.map((e) => e.id)),
+    [live.delta],
+  );
   const problems = useMemo(() => validate(lib), [lib]);
   const creating = panel && typeof panel === "object" && "create" in panel ? panel.create : undefined;
   const removing = panel && typeof panel === "object" && "remove" in panel ? panel.remove : undefined;
@@ -133,26 +149,32 @@ export default function App() {
     code(null);
   }, [active, index]);
   useEffect(() => {
+    filter("");
+    drawer(false);
+    open(null);
+  }, [serverMode]);
+  useEffect(() => {
     if (!intro || !active || !isPrompt(active)) return;
     const ticks = active.title_display?.ticks ?? 70;
     const timer = window.setTimeout(() => play(0), Math.min(2147483647, Math.max(1, ticks) * 50));
     return () => window.clearTimeout(timer);
   }, [intro, active]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !live.dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, live.dirty]);
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (
         e.defaultPrevented ||
         e.isComposing ||
         panel ||
+        live.panel ||
         sheet ||
         document.querySelector('[role="dialog"],[role="menu"],[role="listbox"]')
       )
@@ -164,6 +186,8 @@ export default function App() {
         if (key === "s" || key === "o") {
           e.preventDefault();
           if (dirty) notify({ text: "Apply or discard your JSON edits first.", error: true });
+          else if (key === "s" && serverMode)
+            live.show(!live.online ? "pair" : live.dirty || live.stale ? "review" : "session");
           else open(key === "s" ? "export" : "import");
         } else if (!typing && !dirty && (key === "z" || key === "y")) {
           e.preventDefault();
@@ -191,10 +215,10 @@ export default function App() {
     return () => window.removeEventListener("keydown", keydown);
   });
   const shared = { ws, copy, remove, picked, problems };
-  const list = { ...shared, search, query, filter, create, shortcuts };
+  const list = { ...shared, search, query, filter, create, shortcuts, changed };
   return (
     <Tooltip.Provider delayDuration={400} skipDelayDuration={150}>
-      <div className="studio">
+      <div className={"studio" + (serverMode ? " server-workspace" : "")}>
         <header className="topbar">
           {narrow && (
             <IconButton label="Browse presets" disabled={dirty} onClick={() => drawer(true)}>
@@ -212,7 +236,9 @@ export default function App() {
                 disabled={dirty}
                 aria-label="Workspace options"
               >
-                Preset Studio
+                <span>
+                  <span className="project-prefix">Preset </span>Studio
+                </span>
                 <ChevronDown size={14} />
               </Menu.Trigger>
               <Menu.Portal>
@@ -234,35 +260,38 @@ export default function App() {
               </Menu.Portal>
             </Menu.Root>
           </div>
+          <ServerBadge live={live} disabled={dirty} />
           <div className="toolbar">
-            <Tip
-              text={
-                dirty
-                  ? "Apply or discard the JSON changes to continue."
-                  : ws.saved
-                    ? "Stored in this browser. Export a file to use it on your server."
-                    : "Storage unavailable. Export your work before leaving."
-              }
-            >
-              <span className={"save-state" + (!ws.saved || dirty ? " warn" : "")} tabIndex={0}>
-                {dirty ? (
-                  <>
-                    <CircleAlert />
-                    Unsaved JSON
-                  </>
-                ) : ws.saved ? (
-                  <>
-                    <HardDrive />
-                    Saved locally
-                  </>
-                ) : (
-                  <>
-                    <CloudOff />
-                    Unable to save
-                  </>
-                )}
-              </span>
-            </Tip>
+            {(!serverMode || dirty) && (
+              <Tip
+                text={
+                  dirty
+                    ? "Apply or discard the JSON changes to continue."
+                    : ws.saved
+                      ? "Stored in this browser. Export a file to use it on your server."
+                      : "Storage unavailable. Export your work before leaving."
+                }
+              >
+                <span className={"save-state" + (!ws.saved || dirty ? " warn" : "")} tabIndex={0}>
+                  {dirty ? (
+                    <>
+                      <CircleAlert />
+                      Unsaved JSON
+                    </>
+                  ) : ws.saved ? (
+                    <>
+                      <HardDrive />
+                      Saved locally
+                    </>
+                  ) : (
+                    <>
+                      <CloudOff />
+                      Unable to save
+                    </>
+                  )}
+                </span>
+              </Tip>
+            )}
             <div className="history">
               <IconButton label="Undo" onClick={ws.undo} disabled={dirty || !ws.canUndo}>
                 <Undo2 size={17} />
@@ -277,20 +306,23 @@ export default function App() {
               disabled={dirty}
               onClick={() => open("import")}
               aria-label="Import"
+              title="Import presets"
             >
               <Upload size={16} />
               <span>Import</span>
             </button>
             <button
               type="button"
-              className="primary export"
+              className={(serverMode ? "secondary" : "primary") + " export"}
               disabled={dirty}
               onClick={() => open("export")}
               aria-label="Export"
+              title="Export presets"
             >
               <Download size={16} />
               <span>Export</span>
             </button>
+            {serverMode && <PublishButton live={live} disabled={dirty} />}
           </div>
         </header>
         <div className="workbench">
@@ -329,6 +361,13 @@ export default function App() {
                 showTitle={!!intro}
                 stopTitle={() => play(0)}
                 resetSignal={index}
+                previewLabel={
+                  serverMode
+                    ? live.dirty || live.stale || !live.online
+                      ? "Draft"
+                      : "Server copy"
+                    : undefined
+                }
               />
               <div className="properties" inert={dirty}>
                 <Inspector
@@ -384,6 +423,7 @@ export default function App() {
       {panel === "import" && (
         <ImportFile
           lib={lib}
+          local={serverMode ? local : undefined}
           close={close}
           replace={(next, i) => {
             ws.replace(next, i);
@@ -406,7 +446,7 @@ export default function App() {
           download={download}
         />
       )}
-      {panel === "shortcuts" && <Shortcuts close={close} />}
+      {panel === "shortcuts" && <Shortcuts close={close} server={serverMode} />}
       {removing !== undefined && (
         <Confirm
           name="Delete preset?"
@@ -437,7 +477,11 @@ export default function App() {
       {panel === "blank" && (
         <Confirm
           name="Start a blank library?"
-          description="This replaces all presets in this browser. You can undo until you reload the page."
+          description={
+            serverMode
+              ? "This clears your server draft. The server file will stay untouched until you publish. You can undo this change."
+              : "This replaces all presets in this browser. You can undo until you reload the page."
+          }
           close={close}
           button="Start blank"
           done={() => {
@@ -458,7 +502,22 @@ export default function App() {
           }}
         />
       )}
-      {toast && (
+      <ServerDialogs
+        live={live}
+        lib={lib}
+        problems={problems}
+        exportDraft={() => {
+          live.close();
+          open("export");
+        }}
+        fix={(i) => {
+          if (i >= 0) ws.select(i);
+          live.close();
+          picked();
+          filter("");
+        }}
+      />
+      {toast && !live.panel && panel !== "import" && (
         <div className={"toast" + (toast.error ? " toast-error" : "")} role="status">
           {toast.error ? <CircleAlert size={17} /> : <Check size={17} />}
           <span>{toast.text}</span>

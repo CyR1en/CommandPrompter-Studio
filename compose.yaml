@@ -2,6 +2,10 @@ name: commandprompter-studio
 services:
   studio:
     build: .
+    depends_on:
+      relay:
+        condition: service_healthy
+    networks: [default, private]
     ports:
       - "127.0.0.1:${STUDIO_PORT:-8080}:8080"
     restart: unless-stopped
@@ -10,3 +14,19 @@ services:
       - /tmp:size=8m,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+  relay:
+    build:
+      context: .
+      target: relay
+    environment:
+      STUDIO_ORIGINS: "http://127.0.0.1:${STUDIO_PORT:-8080},http://localhost:${STUDIO_PORT:-8080}"
+    networks: [private]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    pids_limit: 32
+networks:
+  private:
+    internal: true

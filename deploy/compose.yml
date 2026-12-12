@@ -2,6 +2,9 @@ name: cmdp
 services:
   cmdp-studio:
     image: local/commandprompter-studio:${STUDIO_TAG:?Set STUDIO_TAG to the release identifier}
+    depends_on:
+      relay:
+        condition: service_healthy
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -11,6 +14,22 @@ services:
     expose: ["8080"]
     networks: [private, proxy]
     mem_limit: 64m
+    pids_limit: 32
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "2"
+  relay:
+    image: local/commandprompter-relay:${RELAY_TAG:?Set RELAY_TAG to the relay identifier}
+    environment:
+      STUDIO_ORIGINS: "https://cmdp.cyr1en.dev"
+    restart: unless-stopped
+    read_only: true
+    networks: [private]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
     pids_limit: 32
     logging:
       driver: local

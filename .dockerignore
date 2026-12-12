@@ -4,6 +4,8 @@
 !tsconfig.json
 !vite.config.ts
 !deploy/nginx.conf
+!relay/package*.json
+!relay/server.mjs
 !src/
 src/generated
 !scripts/*.mjs

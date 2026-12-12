@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { fileSchema, isPrompt, library, serialize, type Library, type Preset, type Kind } from "./model";
 import { starter, templates, uniqueId } from "./templates";
@@ -31,20 +31,35 @@ export function record(history: History, current: Page, field?: string, now = Da
   };
 }
 
-export function useWorkspace() {
-  const [history, update] = useState<History>(() => ({ current: initial(), past: [], future: [] }));
+export function useWorkspace(persist = true) {
+  const [history, update] = useState<History>(() => ({
+    current: persist ? initial() : { lib: { entries: [] }, index: 0 },
+    past: [],
+    future: [],
+  }));
   const { current, past, future } = history;
   const { lib, index } = current;
   const active: Preset | undefined = lib.entries[index];
   const [saved, setSaved] = useState(true);
+  const firstLoad = useRef(true);
   useEffect(() => {
+    if (!persist) return;
     try {
+      // A tab opened by a pairing link must not rewrite a different tab's saved library.
+      if (firstLoad.current) {
+        firstLoad.current = false;
+        if (localStorage.getItem(storageKey) !== null) return;
+      }
       localStorage.setItem(storageKey, JSON.stringify({ doc: serialize(lib), index, id: active?.id }));
       setSaved(true);
     } catch {
       setSaved(false);
     }
-  }, [lib, index, active?.id]);
+  }, [persist, lib, index, active?.id]);
+
+  function reset(lib: Library, index = 0) {
+    update({ current: { lib, index }, past: [], future: [] });
+  }
 
   function replace(lib: Library, index = 0) {
     update((h) => record(h, { lib, index }));
@@ -106,6 +121,7 @@ export function useWorkspace() {
     active,
     saved,
     select,
+    reset,
     replace,
     edit,
     add,

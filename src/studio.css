@@ -1,6 +1,7 @@
 @import "./styles/controls.css";
 @import "./styles/canvas.css";
 @import "./styles/overlays.css";
+@import "./styles/live.css";
 
 :root {
   font-family: "Geist Variable", system-ui, sans-serif;

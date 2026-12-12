@@ -22,6 +22,7 @@ const navButton = control.extend({ slot: int });
 const anvilButton = control.extend({ damage: int.optional() });
 const behavior = z.strictObject({
   validator: text.optional(),
+  sensitive: bool.optional(),
   answer_type: z.enum(["INTEGER", "STRING", "NONE"]).optional(),
   timeout: int.optional(),
   flags: z.record(text, text).optional(),
@@ -46,6 +47,7 @@ const content = z.strictObject({
 });
 const row = z.strictObject({
   label: text,
+  validator: text.optional(),
   input_type: z.enum(["text", "number", "choice"]),
   constraints: z.array(z.union([text, z.number()])).optional(),
   max_length: int.optional(),

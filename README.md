@@ -10,14 +10,15 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-91d7e3?style=for-the-badge&amp;labelColor=363a4f"></a>
 </p>
 
-[Preset Studio](https://cmdp.cyr1en.dev) is a visual editor for [CommandPrompter](https://github.com/CyR1en/CommandPrompter). Build and test Minecraft prompts in your browser, then export `presets.json` for your server.
+[Preset Studio](https://cmdp.cyr1en.dev) is a visual editor for [CommandPrompter](https://github.com/CyR1en/CommandPrompter). Build and test Minecraft prompts, then export `presets.json` or publish directly to your server.
 
 ## Features
 
 - **Live preview** — Try all seven prompt types, from chat and signs to anvils and dialogs.
 - **Visual editing** — Pick items, format text and configure what happens after a player answers.
 - **Import and export** — Edit an existing library, check for errors and download one preset or the entire file.
-- **Local saves** — Your presets stay in your browser.
+- **Server editing** — Run `cmdp studio` in your server console, approve the browser and review changes before publishing. See the [pairing guide](./GUIDE.md#edit-a-server).
+- **Local saves** — Keep your browser library separate from your server draft.
 
 ## Building
 

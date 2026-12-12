@@ -1,6 +1,15 @@
 import { useMemo, useRef, useState } from "react";
-import { Check, Copy, Download, FileJson, FileUp, TriangleAlert } from "lucide-react";
-import { exportText, isPrompt, maxBytes, parseFile, type Library, type Kind } from "../model";
+import { Check, Copy, Download, FileJson, FileUp, Layers, TriangleAlert } from "lucide-react";
+import {
+  exportText,
+  isPrompt,
+  maxBytes,
+  parseFile,
+  type Library,
+  type Kind,
+  type Preset,
+} from "../model";
+import { importIntoDraft } from "../live/changes";
 import { actionKinds, kinds, templates, types, uniqueId } from "../templates";
 import { checkId, validate } from "../validation";
 import { Item } from "../preview/Item";
@@ -93,25 +102,55 @@ export function ImportFile({
   lib,
   close,
   replace,
-}: Current & { replace: (lib: Library, index: number) => void }) {
+  local,
+}: Current & {
+  replace: (lib: Library, index: number) => void;
+  local?: { lib: Library; active?: Preset };
+}) {
   const [source, set] = useState("");
   const [name, setName] = useState("");
+  const [sourceKind, mark] = useState<"preset" | "library">();
   const [error, fail] = useState("");
   const [dragging, drag] = useState(false);
-  const [adding, add] = useState(false);
+  const [adding, add] = useState(!!local && lib.entries.length > 0);
   const file = useRef<HTMLInputElement>(null);
   const result = useMemo(() => inspect(source), [source]);
   const incoming = result.parsed;
-  const collision = adding && incoming?.entries.find((p) => lib.entries.some((e) => e.id === p.id));
+  const collision =
+    !local && adding && incoming?.entries.find((p) => lib.entries.some((e) => e.id === p.id));
+  const combined = local && adding && incoming ? importIntoDraft(lib, incoming) : undefined;
   const problem =
     error ||
     result.error ||
+    (local && adding && incoming && !combined && "Fix duplicate IDs before merging presets.") ||
     (collision
       ? "“" + collision.id + "” is already in your library. Give it a unique ID or choose Replace."
       : "");
   const warnings = incoming ? validate(incoming) : [];
+  function loadLocal(source: Library, kind: "preset" | "library") {
+    set(exportText(source));
+    mark(kind);
+    setName(kind === "preset" ? source.entries[0].id : "Local library");
+    fail("");
+    add(!!lib.entries.length);
+  }
+  function importHint() {
+    if (!local) return "You can undo the import until you reload this page.";
+    if (!lib.entries.length) return "Your local library stays unchanged.";
+    if (!adding) return "This replaces your entire draft. You can undo the import before publishing.";
+    if (combined?.matched)
+      return (
+        "Updates " +
+        combined.matched +
+        " matching ID" +
+        (combined.matched === 1 ? "" : "s") +
+        ". Other presets stay in your draft."
+      );
+    return "Matching IDs are updated. Other presets stay in your draft.";
+  }
   async function readFile(f?: File) {
     if (!f) return;
+    mark(undefined);
     set("");
     setName(f.name);
     fail("");
@@ -132,6 +171,10 @@ export function ImportFile({
       replace(incoming, 0);
       return;
     }
+    if (combined) {
+      replace(combined.library, combined.selected);
+      return;
+    }
     replace(
       {
         schema: lib.schema ?? incoming.schema,
@@ -146,9 +189,45 @@ export function ImportFile({
     <Modal
       name="Import presets"
       close={close}
+      className={local ? "draft-import" : ""}
       wide
-      description="Choose a presets.json file or paste JSON below. Your file stays in this browser."
+      description={
+        local
+          ? "Import from this browser or a file. Your server changes only when you publish."
+          : "Choose a presets.json file or paste JSON below. Your file stays in this browser."
+      }
     >
+      {local && (
+        <div className="local-import">
+          {local.active && (
+            <button
+              type="button"
+              className="secondary"
+              aria-label="Use selected local preset"
+              aria-pressed={sourceKind === "preset"}
+              onClick={() => local.active && loadLocal({ entries: [local.active] }, "preset")}
+            >
+              <Item name={types[local.active.type].icon} size={24} />
+              <span>
+                Selected preset<code>{local.active.id}</code>
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary"
+            aria-label="Use local library"
+            aria-pressed={sourceKind === "library"}
+            disabled={!local.lib.entries.length}
+            onClick={() => loadLocal(local.lib, "library")}
+          >
+            <Layers size={21} />
+            <span>
+              Local library<small>{countLabel(local.lib)}</small>
+            </span>
+          </button>
+        </div>
+      )}
       <input
         hidden
         ref={file}
@@ -185,6 +264,7 @@ export function ImportFile({
         spellCheck={false}
         onChange={(e) => {
           set(e.target.value);
+          mark(undefined);
           setName("");
           fail("");
         }}
@@ -205,17 +285,25 @@ export function ImportFile({
       )}
       {!!lib.entries.length && (
         <div className="import-mode">
+          {local && (
+            <label>
+              <input type="radio" name="method" checked={adding} onChange={() => add(true)} />
+              Merge into draft
+            </label>
+          )}
           <label>
             <input type="radio" name="method" checked={!adding} onChange={() => add(false)} />
-            Replace library
+            {local ? "Replace entire draft" : "Replace library"}
           </label>
-          <label>
-            <input type="radio" name="method" checked={adding} onChange={() => add(true)} />
-            Add to library
-          </label>
+          {!local && (
+            <label>
+              <input type="radio" name="method" checked={adding} onChange={() => add(true)} />
+              Add to library
+            </label>
+          )}
         </div>
       )}
-      <small className="hint">You can undo the import until you reload this page.</small>
+      <small className="hint">{importHint()}</small>
       <div className="modal-footer">
         <button type="button" className="secondary" onClick={close}>
           Cancel
@@ -226,7 +314,15 @@ export function ImportFile({
           disabled={!incoming || !!problem || (adding && !incoming.entries.length)}
           onClick={apply}
         >
-          {adding ? "Add presets" : lib.entries.length ? "Replace library" : "Import presets"}
+          {!lib.entries.length
+            ? "Import presets"
+            : local
+              ? adding
+                ? "Merge presets"
+                : "Replace draft"
+              : adding
+                ? "Add presets"
+                : "Replace library"}
         </button>
       </div>
     </Modal>
@@ -339,13 +435,13 @@ export function Confirm({
   );
 }
 
-export function Shortcuts({ close }: Basic) {
+export function Shortcuts({ close, server }: Basic & { server?: boolean }) {
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   const rows = [
     ["Search presets", "/"],
     ["New preset", "N"],
     ["Import presets", mod, "O"],
-    ["Export presets", mod, "S"],
+    [server ? "Review server changes" : "Export presets", mod, "S"],
     ["Undo", mod, "Z"],
     ["Redo", mod, "Shift", "Z"],
     ["Keyboard shortcuts", "?"],

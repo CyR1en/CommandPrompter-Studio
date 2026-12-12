@@ -11,17 +11,33 @@
 5. Copy the **Preset tag** to use it in a command, for example `/say <@rename_item>`. **JSON** edits a single definition. Choose **Apply JSON** or **Discard edits** before switching presets.
 6. **Export** the entire library or just the selected preset. The download is a complete `presets.json` file either way. A selected-only file omits every other preset. Merge it with your existing library before replacing a live file if you need to keep other entries.
 
-Back up `plugins/CommandPrompterPaper/presets.json`, put the checked file in its place and run `/cmdp reload` with the reload permission. Reloading ends active prompt sessions. Review commands and their execution identity before bringing a library from another source onto your server.
+For a manual install, back up `plugins/CommandPrompterPaper/presets.json`, put the checked file in its place and run `/cmdp reload` with the reload permission. Reloading ends active prompt sessions. Review commands and their execution identity before bringing a library from another source onto your server.
+
+## Edit a server
+
+Use a CommandPrompterPaper build that includes [Studio support](https://github.com/CyR1en/CommandPrompter/pull/135). To build from the plugin repository with JDK 25, run `./gradlew :prompt-paper:shadowJar` on a revision that includes this change. With the server stopped, replace the existing plugin with the JAR from `prompt-paper/build/libs/` and restart.
+
+The plugin makes an outbound connection when you ask for a link. You can leave RCON disabled and your firewall unchanged if it allows outbound HTTPS and WebSockets.
+
+1. Run `cmdp studio` in your own server console. Open the one-time link within two minutes or paste it under **Connect server**. Use only a Studio site you trust.
+2. Run the approval command shown in your browser in the same console. The plugin sends the server file only after approval. Keep the code private. The console and publish review show the same eight-character server ID. This ID changes when the plugin restarts.
+3. Make your edits. The preview shows your draft. Under **Import**, choose **Selected preset** to bring in the last preset you were editing locally, or **Local library** to bring in all of them. **Merge into draft** updates matching IDs and keeps other presets. **Replace entire draft** starts over with the imported file. Both can be undone before publishing.
+4. Choose **Publish** or press **Ctrl/⌘ + S**. Check the before and after values and choose **Publish changes**. The plugin validates the file and updates the active presets without a full reload. For command or approval gate changes, compare the revision in the console with Studio and run the additional one-time command after verifying every action.
+5. Click the server name to check the file revision, refresh, restore the previous draft or disconnect. `cmdp studio status` and `cmdp studio stop` also work in the server console. Pairing is limited to one tab and expires after 15 minutes idle or an hour total.
+
+If the file changes elsewhere, use **Compare server copy**. Independent edits are combined. If two edits affect the same preset, choose which to keep. **Update draft** only changes the copy in this tab. Review again before publishing.
+
+If you lose the connection, leave the tab open. Use **Reconnect** with a fresh link from the same server or export the draft. Check the server copy before retrying an interrupted publish. After a successful publish, **Restore previous draft** lets you review and publish the prior version. The plugin also keeps one on-disk backup at `plugins/CommandPrompterPaper/presets.before-studio.json`.
 
 ### Local data
 
-The library and selected entry are saved to local storage for this browser and origin. Clearing site data removes the local copy. The undo history, pending JSON drafts, sample answers and custom screenshot last only for the current tab session. Export a file for backups or to move your work to another machine. The app has no login, database, shared server state or plugin credentials. It never sends imported JSON or screenshots to a backend and never executes commands.
+The local library and selected entry are saved to local storage for this browser and origin. Clearing site data removes the local copy. The separate server draft, undo history, pending JSON edits, sample answers and custom screenshot live only in this tab. Export a file to keep a copy. Pairing needs no account, RCON password or plugin credential. Studio sends the proposed preset file to the paired plugin when you publish. Preview screenshots and sample inputs stay on your device. See the [connection design](LIVE.md) for trust assumptions and protocol details.
 
 The editor accepts a full preset file or an individual prompt, highlights invalid entries and checks duplicate fields and IDs, item and slot settings, many field limits, a maximum of 256 definitions per category and the 1 MiB file limit. Unknown properties are reported so they cannot silently disappear from an export. The plugin remains the authority on server-specific conditions, action templates, validators, resource packs, catalogs and permissions.
 
 ### Preview target
 
-The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics, inventory geometry and the default English plugin settings. It simulates client controls with sample players, equipment, catalog entries and command inputs. It does not connect to a Minecraft server. Your GUI scale, display, server configuration, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
+The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics, inventory geometry and the default English plugin settings. Even while paired, it simulates client controls with sample players, equipment, catalog entries and command inputs. Your GUI scale, display, server configuration, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
 
 ## Run locally with Docker
 
@@ -29,7 +45,7 @@ The interactive preview uses Java Edition 26.1.2 textures, bitmap character metr
 docker compose up --build -d --wait
 ```
 
-Open [localhost on port 8080](http://127.0.0.1:8080). Set `STUDIO_PORT` to change that loopback port. The container is a read-only, non-root Nginx process serving static files. The first build downloads dependencies and the hash-checked client archive. Only the static app and generated preview resources go into the runtime image.
+Open [localhost on port 8080](http://127.0.0.1:8080). Set `STUDIO_PORT` to change that loopback port. Compose runs Nginx and a private WebSocket relay as separate non-root, read-only containers. The first build downloads dependencies and the hash-checked client archive. For a local server, add `-Dcommandprompter.studio.origin=http://127.0.0.1:8080` before `-jar`. For a public deployment, use HTTPS, set the relay's `STUDIO_ORIGINS` to your exact origin, and forward WebSocket upgrades on `/live/`.
 
 ## Develop and test
 
@@ -42,6 +58,8 @@ npm run dev
 
 ```sh
 npm run check
+npm ci --prefix relay --ignore-scripts
+npm test --prefix relay
 npm run build
 npx playwright install chromium
 npm run test:e2e
@@ -55,9 +73,16 @@ For an optional integration check with a compiled CommandPrompter 3.4.0 checkout
 scripts/verify-plugin.sh ../CommandPrompter fixtures/presets.json test-results/studio-*/*.json
 ```
 
+To test the complete pairing and publishing flow, use JDK 25, the Docker stack, a local plugin build and the verified server cache from the plugin's `paperSmoke` task. Only run this test if you have accepted the [Minecraft EULA](https://aka.ms/MinecraftEULA) and are authorized to run an isolated server here. It boots a temporary loopback-only server and removes its world on exit. The default is Paper 26.2 build 92. Set `STUDIO_PAPER_VERSION=26.1.2` or `STUDIO_PAPER_VERSION=26.3` to test the other pinned builds, one at a time.
+
+```sh
+PAPER_SMOKE_EULA=true STUDIO_PLUGIN_JAR=../CommandPrompter/prompt-paper/build/libs/CommandPrompterPaper-3.4.0.jar \
+  STUDIO_URL=http://127.0.0.1:8080 npx playwright test tests/live.spec.ts
+```
+
 ## Deploy on the shared Caddy host
 
-From this repository on the host, run `scripts/deploy.sh`. The script builds an image, pins it by a tag derived from its image ID, validates Compose, installs `/opt/stacks/cmdp/compose.yml`, waits for container health and checks that Caddy can reach the service. It installs `/opt/stacks/caddy/sites/cmdp.caddy`, validates the complete Caddy configuration and reloads Caddy. Failed activation restores the preceding site and Compose file. This path uses the existing `proxy` network and exposes no host port. No volume or data migration is needed.
+From this repository on the host, run `scripts/deploy.sh`. The script builds and pins both images, validates Compose, installs `/opt/stacks/cmdp/compose.yml`, waits for container health and checks that Caddy can reach both services through Nginx. When the site configuration changes, it installs `/opt/stacks/caddy/sites/cmdp.caddy`, validates the complete configuration and reloads Caddy. Failed activation restores the preceding site and Compose file. This path uses the existing `proxy` network and exposes no host port. Redeployment can disconnect paired tabs. No volume or data migration is needed.
 
 ```sh
 docker compose -f /opt/stacks/cmdp/compose.yml ps

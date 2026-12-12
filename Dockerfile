@@ -1,4 +1,17 @@
-FROM node:24.22.1-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS build
+FROM node:24.22.1-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS node
+
+FROM node AS relay
+WORKDIR /relay
+COPY relay/package*.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY relay/server.mjs ./
+USER node
+EXPOSE 8081
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8081/live/health || exit 1
+ENTRYPOINT ["node", "--max-old-space-size=64", "server.mjs"]
+
+FROM node AS build
 WORKDIR /studio
 COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund

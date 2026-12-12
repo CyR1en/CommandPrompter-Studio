@@ -396,6 +396,12 @@ export function BehaviorFields({
         on={p.sanitize ?? true}
         change={(sanitize) => set({ ...p, sanitize })}
       />
+      <Switch
+        label="Sensitive answers"
+        description="Hide completed command feedback for this entire command."
+        on={b.sensitive ?? false}
+        change={(sensitive) => patch({ sensitive: sensitive || undefined })}
+      />
       <NumberField
         label="Timeout"
         unit="sec"

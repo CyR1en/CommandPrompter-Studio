@@ -68,27 +68,34 @@ export function Modal({
   children,
   close,
   wide = false,
+  className = "",
+  busy = false,
 }: {
   name: string;
   description?: string;
   children: ReactNode;
   close: () => void;
   wide?: boolean;
+  className?: string;
+  busy?: boolean;
 }) {
   return (
     <Dialog.Root
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open && !busy) close();
       }}
     >
       <Dialog.Portal>
         <Dialog.Overlay className="scrim" />
-        <Dialog.Content className={"modal" + (wide ? " wide" : "")} aria-describedby={undefined}>
+        <Dialog.Content
+          className={"modal " + className + (wide ? " wide" : "")}
+          aria-describedby={undefined}
+        >
           <div className="modal-header">
             <Dialog.Title>{name}</Dialog.Title>
             <Dialog.Close asChild>
-              <button className="icon-button" aria-label="Close">
+              <button className="icon-button" aria-label="Close" disabled={busy}>
                 <X size={17} />
               </button>
             </Dialog.Close>

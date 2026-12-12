@@ -114,6 +114,8 @@ function checkPreset(p: Preset, warn: (message: string) => void) {
       });
       p.base?.inputs?.forEach((row, i) => {
         const field = "Input " + (i + 1) + " · ";
+        if (row.validator !== undefined && !row.validator.trim())
+          warn(field + "Enter a validator alias or clear it.");
         if (!row.label.trim()) warn(field + "Enter a label.");
         if (
           !inRange(row.max_length, 1, 8192) ||

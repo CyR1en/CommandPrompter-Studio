@@ -190,6 +190,7 @@ export function Canvas({
   showTitle,
   stopTitle,
   resetSignal,
+  previewLabel = "Live",
 }: {
   p: Preset;
   copy: Copy;
@@ -199,6 +200,7 @@ export function Canvas({
   showTitle: boolean;
   stopTitle: () => void;
   resetSignal: number;
+  previewLabel?: string;
 }) {
   const [settings, change] = useState<Settings>({
     scene: "alpine",
@@ -296,9 +298,9 @@ export function Canvas({
           showTitle={showTitle}
         >
           {overlay && !result && !showTitle && (
-            <span className="live glass">
+            <span className={"live glass" + (previewLabel === "Draft" ? " draft" : "")}>
               <i />
-              Live
+              {previewLabel}
             </span>
           )}
           {result && !showTitle && (

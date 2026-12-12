@@ -88,6 +88,7 @@ type Props = Omit<Actions, "index"> & {
   problems: Problem[];
   shortcuts: () => void;
   query: string;
+  changed?: Set<string>;
   filter: (q: string) => void;
   close?: () => void;
 };
@@ -99,6 +100,7 @@ export function LibraryPanel({
   problems,
   shortcuts,
   query,
+  changed,
   filter,
   picked,
   search,
@@ -244,9 +246,11 @@ export function LibraryPanel({
                         <strong>{titleCase(p.id) || "Untitled"}</strong>
                         <small>{types[p.type].label}</small>
                       </span>
-                      {problems.some((e) => e.index === i) && (
+                      {problems.some((e) => e.index === i) ? (
                         <TriangleAlert size={14} className="warn" />
-                      )}
+                      ) : changed?.has(p.id) ? (
+                        <span className="draft-dot" title="Unpublished changes" />
+                      ) : null}
                     </button>
                     <EntryMenu {...{ ws, index: i, remove, copy, picked }} />
                   </div>

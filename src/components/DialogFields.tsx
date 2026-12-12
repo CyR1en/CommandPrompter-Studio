@@ -184,11 +184,18 @@ function InputFields({ row, set }: { row: DialogInput; set: (p: DialogInput) => 
         value={row.input_type}
         options={["text", "choice", "number"]}
         onChange={(v) => {
-          const label = row.label;
-          if (v === "number") set({ label, input_type: v, constraints: [0, 100, 1, 50] });
-          else if (v === "choice") set({ label, input_type: v, constraints: ["Yes", "No"] });
-          else set({ label, input_type: "text" });
+          const { label, validator } = row;
+          if (v === "number") set({ label, validator, input_type: v, constraints: [0, 100, 1, 50] });
+          else if (v === "choice") set({ label, validator, input_type: v, constraints: ["Yes", "No"] });
+          else set({ label, validator, input_type: "text" });
         }}
+      />
+      <TextField
+        label="Field validator"
+        mono
+        value={row.validator}
+        placeholder="Optional alias"
+        change={(v) => set({ ...row, validator: v || undefined })}
       />
       {row.input_type === "text" && (
         <>
