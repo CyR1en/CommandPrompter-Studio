@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Preset } from "../model";
 import type { Answer } from "./Inventory";
 import { Chat, Sign } from "./ChatSign";
@@ -83,9 +84,11 @@ export function Stage({
   useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({ w: Math.floor(entry.contentRect.width), h: Math.floor(entry.contentRect.height) }),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      // Apply the new GUI scale before the browser paints the resized viewport.
+      flushSync(() => setSize({ w: Math.floor(width), h: Math.floor(height) }));
+    });
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
@@ -100,8 +103,8 @@ export function Stage({
       ? scale
       : Math.min(4, Math.floor(scale));
   const ratio = (base * zoom) / 100;
-  const sx = fill || title ? Math.floor(size.w / ratio) : w;
-  const sy = fill || title ? Math.floor(size.h / ratio) : h;
+  const frame = fill || title ? { width: "100%", height: "100%" } : { width: w, height: h };
+  const style = { ...frame, zoom: ratio, "--gui-width": size.w / ratio };
   const key = reset + JSON.stringify(p) + settings.resultItem;
   return (
     <div
@@ -123,7 +126,7 @@ export function Stage({
       />
       <div className="mc-viewport" ref={ref}>
         {size.w > 0 && size.h > 0 && (
-          <div className="minecraft" style={{ zoom: ratio, width: sx, height: sy }} key={key}>
+          <div className="minecraft" style={style} key={key}>
             {title ? (
               <div className="mc-before-title">
                 <Mini

@@ -305,6 +305,8 @@ async function expectSeparateRows(page: Page, ...selectors: string[]) {
 }
 
 test("preview layout keeps stack counts, long answers and zoom controls apart", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".minecraft")).toHaveCSS("transition-duration", "0s");
   await expectCountsInsideIcons(page);
   await editor(page, "Window title").fill("<gold>" + "Long title ".repeat(15) + "</gold>{br}Extra");
   const name = "A".repeat(50);
@@ -336,12 +338,17 @@ test("preview layout keeps stack counts, long answers and zoom controls apart", 
   await expect(last).toBeInViewport({ ratio: 0.99 });
   await button(page, "Reset preview").click();
   await expect(page.locator(".mc-window")).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator(".mc-window")).toBeInViewport({ ratio: 0.99 });
+  await expectCountsInsideIcons(page);
 });
 
 test("preview layout separates the chat log, hotbar and answer at maximum zoom", async ({ page }) => {
   await select(page, "enter_reason");
   await editor(page, "Prompt text").fill("A long chat prompt. ".repeat(60));
+  await page.setViewportSize({ width: 320, height: 568 });
   for (let i = 0; i < 3; i++) await button(page, "Zoom in").click();
+  await expect(page.locator(".mc-hotbar")).toBeInViewport({ ratio: 0.99 });
   await editor(page, "Sample chat answer").fill("Test");
   await editor(page, "Sample chat answer").press("Enter");
   for (const [width, height] of [

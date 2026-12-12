@@ -409,16 +409,8 @@
   align-self: center;
   width: 182px;
   height: 39px;
-}
-@container (max-width: 183px) {
-  .mc-hud {
-    zoom: 0.85;
-  }
-}
-@container (max-width: 158px) {
-  .mc-hud {
-    zoom: 0.75;
-  }
+  /* Reserve two pixels of chat padding and one selection pixel on each side. */
+  zoom: min(1, (var(--gui-width) - 6) / 182);
 }
 .mc-hotbar {
   background-image: url(/minecraft/hotbar.png);
