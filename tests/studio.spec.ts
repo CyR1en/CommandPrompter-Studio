@@ -110,6 +110,38 @@ test("reloading a library keeps the sample until the active preset changes", asy
   await expect(sample).toHaveValue("Cloud");
 });
 
+test("moving a preset or deleting an earlier entry keeps only the active sample", async ({ page }) => {
+  async function action(id: string, name: string) {
+    await button(page, "Options for " + id)
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    if (name === "Delete") await button(modal(page), "Delete").click();
+  }
+  await select(page, "send_message");
+  const answers = page.getByRole("textbox", { name: "Sample answers · one per line" });
+  await answers.fill("41\nBlue");
+  await action("rename_item", "Delete");
+  await expect(answers).toHaveValue("41\nBlue");
+  await button(page, "Undo").click();
+  await button(page, "JSON").click();
+  await button(page, "Back to preview").click();
+  await expect(answers).toHaveValue("41\nBlue");
+  await action("send_message", "Duplicate");
+  await expect(answers).toHaveValue("25");
+  await answers.fill("Copy only");
+  await action("send_message_copy", "Move up");
+  await expect(answers).toHaveValue("Copy only");
+  await action("send_message_copy", "Delete");
+  await expect(answers).toHaveValue("25");
+
+  await select(page, "enter_reason");
+  const chat = editor(page, "Sample chat answer");
+  await chat.fill("Away");
+  await action("enter_reason", "Move up");
+  await expect(chat).toHaveValue("Away");
+});
+
 test("start a blank document, create, duplicate, delete, and export only the selection", async ({
   page,
 }, info) => {

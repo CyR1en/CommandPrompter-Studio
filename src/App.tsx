@@ -89,6 +89,14 @@ export default function App({ invitation }: { invitation?: string }) {
   const serverMode = !!live.base;
   const ws = serverMode ? remote : local;
   const { lib, index, active } = ws;
+  // Only an unfinished draft with duplicate IDs needs the position to distinguish entries.
+  const duplicateId = lib.entries.some((entry, i) => i !== index && entry.id === active?.id);
+  const sessionKey = [
+    live.base?.instance ?? "local",
+    active?.type,
+    duplicateId ? index : "",
+    active?.id,
+  ].join(":");
   const changed = useMemo(
     () => live.delta && new Set(live.delta.entries.map((e) => e.id)),
     [live.delta],
@@ -367,7 +375,7 @@ export default function App({ invitation }: { invitation?: string }) {
                 draft={code}
                 showTitle={!!intro}
                 stopTitle={() => play(0)}
-                sessionKey={(live.base?.instance ?? "local") + ":" + index}
+                sessionKey={sessionKey}
                 previewLabel={
                   serverMode
                     ? live.dirty || live.stale || !live.online

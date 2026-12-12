@@ -137,9 +137,9 @@ function SceneOptions({
     </Popover.Root>
   );
 }
-function SampleCommand({ p }: { p: Exclude<Preset, Prompt> }) {
+function SampleCommand({ p, hidden }: { p: Exclude<Preset, Prompt>; hidden: boolean }) {
   const [value, set] = useState("25");
-  if (p.type === "approval_gate") return null;
+  if (hidden || p.type === "approval_gate") return null;
   const conditional = p.type === "conditional_post_command";
   return (
     <div className="sample-action">
@@ -434,7 +434,7 @@ export function Canvas({
           {(!code || expanded) && scene()}
         </PreviewSession>
       ) : (
-        !code && <SampleCommand key={sessionKey} p={p} />
+        <SampleCommand key={sessionKey} p={p} hidden={!!code} />
       )}
       <div className="reference">
         <span>
