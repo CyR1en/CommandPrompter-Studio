@@ -76,7 +76,9 @@
   top: 20px;
   width: 110px;
   height: 16px;
-  background-image: url(/minecraft/text_field.png);
+  background: url(/minecraft/text_field.png) center / 100% 100% no-repeat;
+  /* Fractional zoom can expose a red placeholder pixel around the field. */
+  box-shadow: 0 0 0 1px #c6c6c6;
 }
 .mc-anvil-field input {
   position: absolute;
@@ -213,8 +215,7 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  min-height: 88px;
-  container-type: size;
+  background: #07091266;
   text-align: center;
 }
 .mc-dialog-title,
@@ -271,16 +272,14 @@
 .mc-dialog-body > :last-child {
   margin-bottom: auto;
 }
-@container (max-height: 135px) {
-  .mc-dialog-title,
-  .mc-footer {
-    min-height: 24px;
-    padding-block: 2px;
-  }
-  .mc-dialog-body {
-    padding-block: 6px;
-    gap: 6px;
-  }
+.compact .mc-dialog-title,
+.compact .mc-footer {
+  min-height: 24px;
+  padding-block: 2px;
+}
+.compact .mc-dialog-body {
+  padding-block: 6px;
+  gap: 6px;
 }
 .mc-actions {
   display: grid;
@@ -326,7 +325,7 @@
   appearance: none;
   width: 100%;
   height: 100%;
-  background-image: url(/minecraft/slider.png);
+  background: url(/minecraft/slider.png) center / 100% 100% no-repeat;
   cursor: pointer;
 }
 .mc-slider > span {
@@ -357,15 +356,13 @@
 .mc-chat {
   width: 100%;
   height: 100%;
-  min-height: 88px;
   text-align: left;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   gap: 3px;
-  padding: 2px 2px 0;
-  container-type: size;
+  padding: 2px;
 }
 .mc-chat-log {
   position: relative;
@@ -385,39 +382,86 @@
 }
 .mc-chat form {
   flex: none;
-  margin-bottom: 2px;
 }
 .mc-chat form input {
   display: block;
   width: 100%;
   background: #0008;
-  padding: 2px;
-  height: 12px;
+  padding: 2px 3px;
+  height: 14px;
+}
+.mc-chat form input:focus {
+  background: #000b;
+  box-shadow: inset 0 0 0 1px #ffffff80;
 }
 .mc-crosshair {
   flex: 1 0 15px;
-  background: url(/minecraft/crosshair.png) center min(50cqh - 8.5px, 100%) / 15px 15px no-repeat;
+  /* Center the 15px sprite, letting a long log push it up out of the way. */
+  max-height: calc(50% + 7.5px);
+  margin-bottom: auto;
+  background: url(/minecraft/crosshair.png) center bottom / 15px 15px no-repeat;
 }
-@container (max-height: 150px) {
-  .mc-crosshair {
-    display: none;
-  }
+.compact .mc-crosshair {
+  display: none;
 }
 .mc-hud {
-  position: relative;
   flex: none;
   align-self: center;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  row-gap: 2px;
   width: 182px;
-  height: 39px;
   /* Reserve two pixels of chat padding and one selection pixel on each side. */
   zoom: min(1, (var(--gui-width) - 6) / 182);
 }
+.mc-hearts,
+.mc-food {
+  display: flex;
+}
+.mc-hearts span,
+.mc-food span {
+  width: 9px;
+  height: 9px;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+/* Adjacent 9px sprites share one pixel of outline. */
+.mc-hearts span + span,
+.mc-food span + span {
+  margin-left: -1px;
+}
+.mc-hearts span {
+  background-image: url(/minecraft/heart-full.png), url(/minecraft/heart-container.png);
+}
+.mc-food span {
+  background-image: url(/minecraft/food_full.png), url(/minecraft/food_empty.png);
+}
+.mc-level {
+  color: #80ff20;
+  text-align: center;
+  text-shadow:
+    1px 0 black,
+    -1px 0 black,
+    0 1px black,
+    0 -1px black;
+}
+.mc-xp {
+  grid-column: 1 / -1;
+  height: 5px;
+  background: url(/minecraft/experience_bar_background.png) center / 100% 100% no-repeat;
+}
+.mc-xp span {
+  display: block;
+  width: 67%;
+  height: 100%;
+  background: url(/minecraft/experience_bar_progress.png) left / 182px 100% no-repeat;
+}
 .mc-hotbar {
-  background-image: url(/minecraft/hotbar.png);
-  position: absolute;
-  bottom: 0;
+  grid-column: 1 / -1;
+  background: url(/minecraft/hotbar.png) center / 100% 100% no-repeat;
+  position: relative;
   height: 22px;
-  width: 182px;
   display: flex;
   gap: 4px;
   padding: 3px;
@@ -429,46 +473,7 @@
   height: 23px;
   top: -1px;
   left: -1px;
-  background: url(/minecraft/hotbar_selection.png);
-}
-.mc-hearts,
-.mc-food {
-  position: absolute;
-  top: 0;
-  width: 81px;
-  height: 9px;
-  background-image: url(/minecraft/heart-full.png), url(/minecraft/heart-container.png);
-  background-size: 8px 9px;
-}
-.mc-food {
-  right: 0;
-  background-image: url(/minecraft/food_full.png), url(/minecraft/food_empty.png);
-}
-.mc-xp {
-  position: absolute;
-  top: 10px;
-  left: 0;
-  right: 0;
-  height: 5px;
-  background: url(/minecraft/experience_bar_background.png);
-}
-.mc-xp span {
-  display: block;
-  width: 67%;
-  height: 5px;
-  background: url(/minecraft/experience_bar_progress.png);
-}
-.mc-level {
-  position: absolute;
-  top: 4px;
-  width: 100%;
-  color: #80ff20;
-  text-align: center;
-  text-shadow:
-    1px 0 black,
-    -1px 0 black,
-    0 1px black,
-    0 -1px black;
+  background: url(/minecraft/hotbar_selection.png) center / 100% 100% no-repeat;
 }
 .mc-before-title {
   text-align: center;

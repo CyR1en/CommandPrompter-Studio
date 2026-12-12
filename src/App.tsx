@@ -72,7 +72,7 @@ export default function App({ invitation }: { invitation?: string }) {
   const local = useWorkspace();
   const remote = useWorkspace(false);
   const [panel, open] = useState<Panel | null>(null);
-  const [sheet, drawer] = useState(false);
+  const [sheet, drawer] = useState<false | "browse" | "search">(false);
   const [query, filter] = useState("");
   const [toast, notify] = useState<{ text: string; error: boolean }>();
   const narrow = useNarrowLayout();
@@ -84,7 +84,7 @@ export default function App({ invitation }: { invitation?: string }) {
     remote,
     invitation,
     (text, error = false) => notify({ text, error }),
-    dirty || !!panel || sheet,
+    dirty || !!panel || !!sheet,
   );
   const serverMode = !!live.base;
   const ws = serverMode ? remote : local;
@@ -100,6 +100,7 @@ export default function App({ invitation }: { invitation?: string }) {
     panel && typeof panel === "object" && "convert" in panel ? panel.convert : undefined;
   const close = () => open(null);
   const picked = () => {
+    if (sheet) window.scrollTo({ top: 0 });
     drawer(false);
     play(0);
     code(null);
@@ -154,6 +155,9 @@ export default function App({ invitation }: { invitation?: string }) {
     open(null);
   }, [serverMode]);
   useEffect(() => {
+    if (!narrow) drawer(false);
+  }, [narrow]);
+  useEffect(() => {
     if (!intro || !active || !isPrompt(active)) return;
     const ticks = active.title_display?.ticks ?? 70;
     const timer = window.setTimeout(() => play(0), Math.min(2147483647, Math.max(1, ticks) * 50));
@@ -199,7 +203,7 @@ export default function App({ invitation }: { invitation?: string }) {
       if (e.altKey || typing || dirty) return;
       if (key === "/") {
         e.preventDefault();
-        if (narrow) drawer(true);
+        if (narrow) drawer("search");
         else search.current?.focus();
       }
       if (key === "?") {
@@ -221,7 +225,7 @@ export default function App({ invitation }: { invitation?: string }) {
       <div className={"studio" + (serverMode ? " server-workspace" : "")}>
         <header className="topbar">
           {narrow && (
-            <IconButton label="Browse presets" disabled={dirty} onClick={() => drawer(true)}>
+            <IconButton label="Browse presets" disabled={dirty} onClick={() => drawer("browse")}>
               <PanelLeft size={19} />
             </IconButton>
           )}
@@ -332,7 +336,7 @@ export default function App({ invitation }: { invitation?: string }) {
             </div>
           ) : (
             sheet && (
-              <Dialog.Root open onOpenChange={drawer}>
+              <Dialog.Root open onOpenChange={() => drawer(false)}>
                 <Dialog.Portal>
                   <Dialog.Overlay className="scrim" />
                   <Dialog.Content
@@ -340,7 +344,10 @@ export default function App({ invitation }: { invitation?: string }) {
                     className="drawer"
                     onOpenAutoFocus={(e) => {
                       e.preventDefault();
-                      search.current?.focus();
+                      // Opening the drawer by touch shouldn't bring up the keyboard.
+                      if (sheet === "browse" && matchMedia("(pointer: coarse)").matches) {
+                        if (e.target instanceof HTMLElement) e.target.focus({ preventScroll: true });
+                      } else search.current?.focus();
                     }}
                   >
                     <Dialog.Title className="sr-only">Preset library</Dialog.Title>

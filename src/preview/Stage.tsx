@@ -5,37 +5,39 @@ import type { Answer } from "./Inventory";
 import { Chat, Sign } from "./ChatSign";
 import { chestRows, Chest, Anvil } from "./Inventory";
 import { Dialog } from "./Dialog";
+import { usePreviewSession } from "./Session";
 import { Mini } from "./Text";
 import { isPrompt } from "../model";
 import "./game.css";
+
+const anvilHeight = 166;
 
 function content(
   p: Preset,
   answer: Answer,
   empty: boolean,
   resultItem: string,
-): { view: ReactNode; w: number; h: number; fill?: boolean; clear?: boolean } {
+): { view: ReactNode; w: number; h: number; fill?: "chat" | "dialog" } {
   switch (p.type) {
     case "anvil":
       return {
         view: <Anvil p={p} empty={empty} answer={answer} resultItem={resultItem} />,
         w: 176,
-        h: 166,
+        h: anvilHeight,
       };
     case "sign":
       return { view: <Sign p={p} answer={answer} />, w: 200, h: 164 };
     case "dialog":
-      return { view: <Dialog p={p} answer={answer} />, w: 420, h: 230, fill: true };
+      return { view: <Dialog p={p} answer={answer} />, w: 420, h: 230, fill: "dialog" };
     case "confirmation":
       if (p.mode?.toLowerCase() === "dialog")
-        return { view: <Dialog p={p} answer={answer} />, w: 420, h: 230, fill: true };
+        return { view: <Dialog p={p} answer={answer} />, w: 420, h: 230, fill: "dialog" };
       if (p.mode?.toLowerCase() === "chat")
         return {
           view: <Chat p={p} answer={answer} empty={empty} />,
           w: 320,
           h: 180,
-          fill: true,
-          clear: true,
+          fill: "chat",
         };
       return { view: <Chest p={p} empty={empty} answer={answer} />, w: 176, h: 114 + 18 * chestRows(p) };
     case "item":
@@ -47,8 +49,7 @@ function content(
         view: <Chat p={p} answer={answer} empty={empty} />,
         w: 320,
         h: 180,
-        fill: true,
-        clear: true,
+        fill: "chat",
       };
     case "post_command":
     case "conditional_post_command":
@@ -92,25 +93,32 @@ export function Stage({
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  const { view, w, h, fill, clear } = content(p, answer, settings.empty, settings.resultItem);
+  const { sample } = usePreviewSession();
+  const { view, w, h: height, fill } = content(p, answer, settings.empty, settings.resultItem);
+  const h = sample.search ? anvilHeight : height;
   const { zoom, scene, custom } = settings;
   const title = showTitle && isPrompt(p) && p.title_display;
   // The viewport excludes the status row and toolbar, including safe-area padding.
   const scale = Math.max(0.5, Math.min((size.w - 36) / w, size.h / h));
+  // On narrow screens keep 200px form fields readable. The footer buttons can share the width.
+  const widthScale = fill === "dialog" ? Math.max(size.w / w, Math.min(1.5, size.w / 240)) : size.w / w;
   const base = fill
-    ? Math.min(2.5, Math.max(1, Math.min(size.w / w, size.h / h)))
+    ? Math.min(2.5, Math.max(1, Math.min(widthScale, size.h / h)))
     : scale < 2
       ? scale
       : Math.min(4, Math.floor(scale));
-  const ratio = (base * zoom) / 100;
+  // Keep the footer or chat input reachable when a result leaves very little vertical space.
+  const requested = (base * zoom) / 100;
+  const ratio = fill && size.h ? Math.min(requested, size.h / 88) : requested;
+  // A zoom change can leave height container queries at the previous scale in Firefox.
+  const compact = fill && size.h / ratio <= (fill === "chat" ? 154 : 135);
   const frame = fill || title ? { width: "100%", height: "100%" } : { width: w, height: h };
   const style = { ...frame, zoom: ratio, "--gui-width": size.w / ratio };
-  const key = reset + JSON.stringify(p) + settings.resultItem;
   return (
     <div
       className={
         "stage " +
-        (clear || title ? "clear-scene " : "") +
+        (fill === "chat" || title ? "clear-scene " : "") +
         (scene === "grid" && !custom ? "grid-scene" : "")
       }
     >
@@ -126,7 +134,7 @@ export function Stage({
       />
       <div className="mc-viewport" ref={ref}>
         {size.w > 0 && size.h > 0 && (
-          <div className="minecraft" style={style} key={key}>
+          <div className={compact ? "minecraft compact" : "minecraft"} style={style} key={reset}>
             {title ? (
               <div className="mc-before-title">
                 <Mini

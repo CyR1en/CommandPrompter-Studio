@@ -1,7 +1,15 @@
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
-type Point = { x: number; y: number; scale: number; bounds: DOMRect; anchor: DOMRect };
+type Point = { x: number; y: number; scale: number; bounds: DOMRect; trigger: HTMLButtonElement };
 type Props = ComponentProps<"button"> & { tip?: ReactNode };
 
 function position(button: HTMLButtonElement, x: number, y: number): Point | undefined {
@@ -14,7 +22,7 @@ function position(button: HTMLButtonElement, x: number, y: number): Point | unde
     y,
     scale,
     bounds: viewport.getBoundingClientRect(),
-    anchor: button.getBoundingClientRect(),
+    trigger: button,
   };
 }
 
@@ -24,10 +32,34 @@ export function GameControl({ tip, children, onClick, ...props }: Props) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const [point, move] = useState<Point>();
+  const trigger = point?.trigger;
+  useEffect(() => {
+    if (!trigger) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const dismiss = () => move(undefined);
+    window.addEventListener(
+      "scroll",
+      ({ target }) => {
+        if (target instanceof Node && target.contains(trigger)) dismiss();
+      },
+      { capture: true, signal },
+    );
+    window.addEventListener("resize", dismiss, { signal });
+    window.addEventListener(
+      "keydown",
+      ({ key }) => {
+        if (key === "Escape") dismiss();
+      },
+      { signal },
+    );
+    return () => controller.abort();
+  }, [trigger]);
   useLayoutEffect(() => {
     const tip = ref.current;
     if (!tip || !point) return;
-    const { x, y, scale, bounds, anchor } = point;
+    const { x, y, scale, bounds } = point;
+    const anchor = point.trigger.getBoundingClientRect();
     const padding = 4 * scale;
     const gap = 12 * scale;
     const left = Math.max(0, bounds.left) + padding;

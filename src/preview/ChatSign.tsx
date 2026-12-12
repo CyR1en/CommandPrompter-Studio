@@ -1,20 +1,22 @@
-import { useState } from "react";
 import type { OfKind } from "../model";
 import type { Answer } from "./Inventory";
 import { hotbar } from "./sample";
 import { ItemStack } from "./Item";
 import { Mini, plain } from "./Text";
 import { GameControl } from "./GameControl";
+import { usePreviewSession } from "./Session";
+
+const meterIcons = Array.from({ length: 10 }, (_, i) => <span key={i} />);
 
 function Hud({ empty }: { empty: boolean }) {
   return (
     <div aria-hidden="true" className="mc-hud">
-      <div className="mc-hearts" />
-      <div className="mc-food" />
+      <div className="mc-hearts">{meterIcons}</div>
+      <div className="mc-level">24</div>
+      <div className="mc-food">{meterIcons}</div>
       <div className="mc-xp">
         <span />
       </div>
-      <div className="mc-level">24</div>
       <div className="mc-hotbar">
         {!empty && hotbar.map((v, i) => <ItemStack key={i} name={v.name} amount={v.amount} />)}
       </div>
@@ -31,7 +33,8 @@ export function Chat({
   answer: Answer;
   empty: boolean;
 }) {
-  const [message, setMessage] = useState("");
+  const { sample, edit } = usePreviewSession();
+  const message = sample.message ?? "";
   const text =
     p.type === "approval_gate"
       ? p.message.replaceAll("{player}", "Steve").replaceAll("{0}", "Alex")
@@ -93,7 +96,7 @@ export function Chat({
             aria-label="Sample chat answer"
             maxLength={256}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => edit({ message: e.target.value })}
           />
         </form>
       )}
@@ -104,7 +107,8 @@ export function Chat({
 export function Sign({ p, answer }: { p: OfKind<"sign">; answer: Answer }) {
   const lines = p.default_lines?.length ? p.default_lines : p.prompt_text.split("{br}").slice(0, 3);
   const original = Array.from({ length: 4 }, (_, i) => plain(lines[i] ?? ""));
-  const [values, set] = useState(original);
+  const { sample, edit } = usePreviewSession();
+  const values = sample.lines ?? original;
   function done() {
     const parts = values
       .map((v, i) => (v.trim() === original[i].trim() ? "" : v.trim()))
@@ -130,7 +134,7 @@ export function Sign({ p, answer }: { p: OfKind<"sign">; answer: Answer }) {
                 else done();
               }
             }}
-            onChange={(event) => set(values.map((v, j) => (j === i ? event.target.value : v)))}
+            onChange={(event) => edit({ lines: values.with(i, event.target.value) })}
           />
         ))}
       </div>

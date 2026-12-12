@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { usePreviewSession } from "./Session";
 import { GameControl } from "./GameControl";
 import type { OfKind } from "../model";
 import { materialKey, titleCase } from "../templates";
@@ -85,7 +85,8 @@ export function Anvil({
   empty: boolean;
   resultItem?: string;
 }) {
-  const [input, set] = useState(plain(p.prompt_text).slice(0, 50));
+  const { sample, edit } = usePreviewSession();
+  const input = sample.anvil ?? plain(p.prompt_text).slice(0, 50);
   const left = p.left_button,
     cancel = p.right_button;
   return (
@@ -98,7 +99,7 @@ export function Anvil({
           aria-label="Sample anvil answer"
           maxLength={50}
           value={input}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => edit({ anvil: e.target.value })}
           spellCheck={false}
           onKeyDown={(e) => {
             if (e.key === "Enter") answer(input);
@@ -150,9 +151,8 @@ function frame(p: ChestType, filter: string, page: number): { title: string; slo
   }
 }
 export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empty: boolean }) {
-  const [search, setSearch] = useState(false);
-  const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
+  const { sample, edit } = usePreviewSession();
+  const { search, filter = "", page = 0 } = sample;
   const { title, slots } = frame(p, filter, page);
   const pageSize =
     p.type === "item"
@@ -165,9 +165,12 @@ export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empt
       <Anvil
         empty={empty}
         answer={(term) => {
-          setPage(0);
-          setFilter(typeof term === "string" ? term : "");
-          setSearch(false);
+          edit({
+            page: 0,
+            filter: typeof term === "string" ? term : "",
+            search: false,
+            anvil: undefined,
+          });
         }}
         p={{
           type: "anvil",
@@ -197,11 +200,11 @@ export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empt
       return () => answer(p.type === "confirmation" && p.value_mode ? "false" : null);
     if (item.action === "confirm")
       return () => answer(p.type === "confirmation" && p.value_mode ? "true" : "Confirmed");
-    if (item.action === "search") return () => setSearch(true);
-    if (item.action === "prev") return () => setPage(Math.max(0, page - 1));
+    if (item.action === "search") return () => edit({ search: true });
+    if (item.action === "prev") return () => edit({ page: Math.max(0, page - 1) });
     if (item.action === "next")
       return () => {
-        if ((page + 1) * 45 < pageSize) setPage(page + 1);
+        if ((page + 1) * 45 < pageSize) edit({ page: page + 1 });
       };
   }
   return (

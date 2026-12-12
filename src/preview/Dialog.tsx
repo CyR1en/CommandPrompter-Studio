@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { usePreviewSession } from "./Session";
 import { Mini, plain } from "./Text";
 import { ItemStack } from "./Item";
 import { GameControl } from "./GameControl";
@@ -114,7 +114,7 @@ function DialogTitle({ text }: { text: string }) {
   );
 }
 export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmation">; answer: Answer }) {
-  const [input, set] = useState<Record<number, string>>({});
+  const { sample, edit } = usePreviewSession();
   if (p.type === "confirmation")
     return (
       <div className="mc-dialog">
@@ -147,7 +147,7 @@ export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmati
     : fallback
       ? [{ label: p.title, input_type: "text" }]
       : [];
-  const value = (row: DialogInput, i: number) => input[i] ?? first(row);
+  const value = (row: DialogInput, i: number) => sample.fields?.[i] ?? first(row);
   const submit = () => answer(rows.map(value));
   return (
     <div className="mc-dialog">
@@ -172,7 +172,7 @@ export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmati
             key={i}
             row={row}
             value={value(row, i)}
-            change={(next) => set({ ...input, [i]: next })}
+            change={(next) => edit({ fields: { ...sample.fields, [i]: next } })}
           />
         ))}
         {grid && !fallback && (

@@ -27,6 +27,8 @@
   font-optical-sizing: auto;
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 * {
@@ -111,6 +113,8 @@ code {
 .studio {
   height: 100dvh;
   display: grid;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   grid-template-rows: var(--header-height) minmax(0, 1fr);
 }
 .workbench {
@@ -693,14 +697,15 @@ kbd {
   .studio {
     display: block;
     height: auto;
+    padding-block: 0;
   }
   .topbar {
-    height: var(--header-height);
+    height: calc(var(--header-height) + env(safe-area-inset-top));
     position: sticky;
     top: 0;
     z-index: 10;
     border-bottom-color: var(--line-strong);
-    padding: 0 13px 0 9px;
+    padding: env(safe-area-inset-top) 13px 0 9px;
   }
   .workbench {
     display: block;
@@ -736,9 +741,14 @@ kbd {
   .list-entry .options {
     opacity: 1;
   }
-  .library-footer {
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+@media (max-width: 740px) and (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --header-height: 48px;
   }
+}
+.drawer .library-footer {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
 }
 @media (max-width: 560px) {
   .topbar {
@@ -813,6 +823,14 @@ kbd {
 @media (any-hover: none) {
   .list-entry .options {
     opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .field input,
+  .field textarea,
+  .import-source,
+  .pick-color input:not([type="color"]) {
+    font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
