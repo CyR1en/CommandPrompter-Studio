@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Mini, plain } from "./Text";
-import { Item } from "./Item";
+import { ItemStack } from "./Item";
 import { GameControl } from "./GameControl";
 import type { Answer } from "./Inventory";
 import type { DialogInput, DialogButton, OfKind } from "../model";
@@ -104,14 +104,21 @@ function GameButton({ button, run }: { button: DialogButton; run: () => void }) 
     </GameControl>
   );
 }
+function DialogTitle({ text }: { text: string }) {
+  return (
+    <div className="mc-dialog-title">
+      <span title={plain(text)}>
+        <Mini text={text} />
+      </span>
+    </div>
+  );
+}
 export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmation">; answer: Answer }) {
   const [input, set] = useState<Record<number, string>>({});
   if (p.type === "confirmation")
     return (
       <div className="mc-dialog">
-        <div className="mc-dialog-title">
-          <Mini text={p.title ?? "&8Confirm Action"} />
-        </div>
+        <DialogTitle text={p.title ?? "&8Confirm Action"} />
         <div className="mc-dialog-body">
           <Mini text={p.prompt_text} />
         </div>
@@ -144,9 +151,7 @@ export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmati
   const submit = () => answer(rows.map(value));
   return (
     <div className="mc-dialog">
-      <div className="mc-dialog-title">
-        <Mini text={p.title} />
-      </div>
+      <DialogTitle text={p.title} />
       <div className="mc-dialog-body">
         {fallback && (
           <div className="mc-notice">
@@ -155,10 +160,7 @@ export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmati
         )}
         {p.base?.body?.map((v, i) =>
           v.type === "item" ? (
-            <div className="mc-body-item" key={i}>
-              <Item name={v.material ?? "paper"} size={16} />
-              {(v.amount ?? 1) > 1 && <span className="mc-count">{v.amount}</span>}
-            </div>
+            <ItemStack key={i} name={v.material ?? "paper"} amount={v.amount} />
           ) : (
             <div key={i} style={{ width: v.width ?? 200, maxWidth: "100%" }}>
               <Mini text={v.content ?? ""} />

@@ -289,7 +289,7 @@ export default function App() {
               aria-label="Export"
             >
               <Download size={16} />
-              Export
+              <span>Export</span>
             </button>
           </div>
         </header>

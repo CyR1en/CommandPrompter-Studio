@@ -14,7 +14,7 @@ import {
   type SlotData,
   type Slots,
 } from "./sample";
-import { Item } from "./Item";
+import { ItemStack } from "./Item";
 import { Mini, plain } from "./Text";
 import type { SampleValue } from "./answers";
 
@@ -43,8 +43,7 @@ function Slot({ item, x, y, click }: { item: SlotData; x: number; y: number; cli
         ) : undefined
       }
     >
-      <Item name={item.name} size={16} />
-      {item.amount !== undefined && item.amount > 1 && <span className="mc-count">{item.amount}</span>}
+      <ItemStack name={item.name} amount={item.amount} />
       {!!item.damage && (
         <span className="mc-durability">
           <span
@@ -207,7 +206,7 @@ export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empt
   }
   return (
     <div className="mc-window" style={{ height }}>
-      <div className="mc-chest" style={{ height: 17 + rows * 18 }} />
+      <div className="mc-chest" style={{ height: height - 96 }} />
       <div className="mc-chest" style={{ height: 96, backgroundPositionY: -126 }} />
       <div className="mc-title" style={{ left: 8, top: 6 }}>
         <Mini text={title} />

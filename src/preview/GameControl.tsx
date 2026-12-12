@@ -1,15 +1,21 @@
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-type Point = { x: number; y: number; scale: number; bounds: DOMRect };
+type Point = { x: number; y: number; scale: number; bounds: DOMRect; anchor: DOMRect };
 type Props = ComponentProps<"button"> & { tip?: ReactNode };
 
 function position(button: HTMLButtonElement, x: number, y: number): Point | undefined {
-  const viewport = button.closest<HTMLElement>(".stage");
+  const viewport = button.closest<HTMLElement>(".mc-viewport");
   const game = button.closest<HTMLElement>(".minecraft");
   if (!viewport || !game) return;
   const scale = game.getBoundingClientRect().width / game.offsetWidth;
-  return { x, y, scale, bounds: viewport.getBoundingClientRect() };
+  return {
+    x,
+    y,
+    scale,
+    bounds: viewport.getBoundingClientRect(),
+    anchor: button.getBoundingClientRect(),
+  };
 }
 
 // A portal keeps tooltip text out of the slot's crop and the dialog's scroll
@@ -21,7 +27,7 @@ export function GameControl({ tip, children, onClick, ...props }: Props) {
   useLayoutEffect(() => {
     const tip = ref.current;
     if (!tip || !point) return;
-    const { x, y, scale, bounds } = point;
+    const { x, y, scale, bounds, anchor } = point;
     const padding = 4 * scale;
     const gap = 12 * scale;
     const left = Math.max(0, bounds.left) + padding;
@@ -31,9 +37,17 @@ export function GameControl({ tip, children, onClick, ...props }: Props) {
     tip.style.maxWidth = Math.max(right - left, 1) + "px";
     tip.style.maxHeight = Math.max(bottom - top, 1) + "px";
     const { width, height } = tip.getBoundingClientRect();
-    const tx = x + gap + width <= right ? x + gap : x - gap - width;
-    tip.style.left = Math.round(Math.max(left, tx)) + "px";
-    tip.style.top = Math.round(Math.max(top, Math.min(y - gap, bottom - height))) + "px";
+    const tx = Math.max(left, x + gap + width <= right ? x + gap : x - gap - width);
+    let ty = Math.max(top, Math.min(y - gap, bottom - height));
+    // A long tooltip can span the entire preview. Keep the hovered item visible.
+    if (tx < anchor.right && tx + width > anchor.left) {
+      const above = anchor.top - padding - height;
+      const below = anchor.bottom + padding;
+      if (above >= top) ty = above;
+      else if (below + height <= bottom) ty = below;
+    }
+    tip.style.left = Math.round(tx) + "px";
+    tip.style.top = Math.round(ty) + "px";
   }, [point]);
 
   return (

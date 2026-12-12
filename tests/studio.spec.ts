@@ -235,11 +235,14 @@ test("merge prevents collisions, export all ten types and exercise the action ed
 });
 
 test("phone layout has no sideways scrolling and supports drawer navigation", async ({ page }) => {
-  for (const width of [320, 375, 390, 430, 768, 1081, 1280]) {
+  for (const width of [280, 320, 346, 375, 381, 390, 396, 430, 768, 1081, 1280]) {
     await page.setViewportSize({ width, height: 780 });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
       .toBe(0);
+    const project = await button(page, "Workspace options").boundingBox();
+    const undo = await button(page, "Undo").boundingBox();
+    expect(project!.x + project!.width, "Workspace menu at " + width).toBeLessThanOrEqual(undo!.x);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await button(page, "Browse presets").click();
@@ -248,8 +251,167 @@ test("phone layout has no sideways scrolling and supports drawer navigation", as
   await expect(editor(page, "Sample sign line 1")).toBeVisible();
   await editor(page, "Line 1").fill("Home");
   await expect(editor(page, "Sample sign line 1")).toHaveValue("Home");
+  await page.setViewportSize({ width: 320, height: 568 });
   await button(page, "Export").click();
-  await expect(button(page, "Download file")).toBeInViewport();
+  await expect(button(page, "Download file")).toBeInViewport({ ratio: 1 });
+  await expect(button(page, "Copy JSON")).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.locator(".modal-footer").evaluate((footer) => {
+      const bounds = footer.getBoundingClientRect();
+      return [...footer.children].every((action) => {
+        const r = action.getBoundingClientRect();
+        return r.left >= bounds.left && r.right <= bounds.right;
+      });
+    }),
+  ).toBe(true);
+});
+
+async function expectCountsInsideIcons(page: Page) {
+  await expect(page.locator(".mc-count").first()).toBeVisible();
+  const overflow = await page.locator(".mc-count").evaluateAll(async (counts) => {
+    await document.fonts.ready;
+    return counts
+      .filter((count) => {
+        const icon = count.parentElement!.firstElementChild!.getBoundingClientRect();
+        const r = count.getBoundingClientRect();
+        const shadow = icon.width / 16;
+        // Fractional zoom can round the two edges to different subpixels.
+        return (
+          r.left < icon.left - 0.1 ||
+          r.top < icon.top - 0.1 ||
+          r.right + shadow > icon.right + 0.1 ||
+          r.bottom + shadow > icon.bottom + 0.1
+        );
+      })
+      .map((count) => count.textContent);
+  });
+  expect(overflow).toEqual([]);
+}
+
+async function expectSeparateRows(page: Page, ...selectors: string[]) {
+  await expect
+    .poll(() =>
+      page.evaluate((rows) => {
+        let edge = -Infinity;
+        for (const row of rows) {
+          const rect = document.querySelector(row)?.getBoundingClientRect();
+          if (!rect || !rect.height || rect.top < edge - 0.1) return row;
+          edge = rect.bottom;
+        }
+        return null;
+      }, selectors),
+    )
+    .toBeNull();
+}
+
+test("preview layout keeps stack counts, long answers and zoom controls apart", async ({ page }) => {
+  await expectCountsInsideIcons(page);
+  await editor(page, "Window title").fill("<gold>" + "Long title ".repeat(15) + "</gold>{br}Extra");
+  const name = "A".repeat(50);
+  await editor(page, "Initial text").fill(name);
+  await editor(page, "Sample anvil answer").press("Enter");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.locator(".live")).toHaveCount(0);
+  await expectSeparateRows(page, ".sample-result", ".mc-viewport", ".scene-controls");
+  await expectSeparateRows(page, ".mc-title", ".mc-anvil-field");
+  await expect(page.locator(".mc-title").first()).toHaveCSS("text-overflow", "ellipsis");
+  await expectCountsInsideIcons(page);
+  const item = button(page, name);
+  await item.hover();
+  const tip = page.locator(".mc-item-tip");
+  await expect(tip).toBeVisible();
+  const slot = (await item.boundingBox())!;
+  const box = (await tip.boundingBox())!;
+  expect(box.y + box.height <= slot.y || box.y >= slot.y + slot.height).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await select(page, "choose_item");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let zoom = 100; zoom <= 175; zoom += 25) {
+    if (zoom !== 100) await button(page, "Zoom in").click();
+    await expectSeparateRows(page, ".live", ".mc-viewport", ".scene-controls");
+    await expectCountsInsideIcons(page);
+  }
+  const last = page.locator(".mc-slot").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  await button(page, "Reset preview").click();
+  await expect(page.locator(".mc-window")).toBeInViewport({ ratio: 0.99 });
+});
+
+test("preview layout separates the chat log, hotbar and answer at maximum zoom", async ({ page }) => {
+  await select(page, "enter_reason");
+  await editor(page, "Prompt text").fill("A long chat prompt. ".repeat(60));
+  for (let i = 0; i < 3; i++) await button(page, "Zoom in").click();
+  await editor(page, "Sample chat answer").fill("Test");
+  await editor(page, "Sample chat answer").press("Enter");
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expectSeparateRows(
+      page,
+      ".sample-result",
+      ".mc-chat-log",
+      ".mc-hud",
+      ".mc-chat form",
+      ".scene-controls",
+    );
+    await expect(page.locator(".mc-hotbar")).toBeInViewport({ ratio: 0.99 });
+    await expectCountsInsideIcons(page);
+  }
+});
+
+test("preview layout contains formatted dialog controls and keeps large quantities readable", async ({
+  page,
+}) => {
+  await select(page, "create_warp");
+  await button(page, "JSON").click();
+  await editor(page, "Preset JSON").fill(
+    JSON.stringify({
+      ...templates.dialog,
+      title: "Title ".repeat(80),
+      base: {
+        body: [64, 2147483647].map((amount) => ({ type: "item", material: "DIAMOND", amount })),
+        inputs: [
+          { input_type: "number", label: "<gold>Fee</gold> in <red>coins</red>" },
+          { input_type: "choice", label: "Mode", constraints: ["Public", "Private"] },
+        ],
+      },
+    }),
+  );
+  await button(page, "Apply JSON").click();
+  await expectCountsInsideIcons(page);
+  await expect(page.locator(".mc-stack").last()).toContainText("2147483647");
+  await expect(page.locator(".mc-slider").getByText("coins", { exact: true })).toHaveCSS(
+    "position",
+    "static",
+  );
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (let i = 0; i < 3; i++) await button(page, "Zoom in").click();
+  await button(page, "Create").click();
+  await expectSeparateRows(
+    page,
+    ".sample-result",
+    ".mc-dialog-title",
+    ".mc-dialog-body",
+    ".mc-footer",
+    ".scene-controls",
+  );
+  await expect(page.locator(".mc-dialog-title")).toBeInViewport({ ratio: 0.99 });
+  await expectCountsInsideIcons(page);
+  expect(
+    await page.locator(".mc-dialog-body").evaluate((body) => {
+      const rect = body.getBoundingClientRect();
+      return [...body.children]
+        .filter((child) => {
+          const r = child.getBoundingClientRect();
+          return r.left < rect.left - 0.1 || r.right > rect.right + 0.1;
+        })
+        .map((child) => child.className);
+    }),
+  ).toEqual([]);
 });
 
 test("unscaled anvil geometry and game assets are present in the release", async ({ page }) => {

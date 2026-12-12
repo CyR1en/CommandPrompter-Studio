@@ -295,7 +295,7 @@ export function Canvas({
           answer={answer}
           showTitle={showTitle}
         >
-          {overlay && (
+          {overlay && !result && !showTitle && (
             <span className="live glass">
               <i />
               Live

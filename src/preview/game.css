@@ -54,7 +54,12 @@
 }
 .mc-title {
   position: absolute;
-  white-space: pre;
+  right: 8px;
+  white-space: nowrap;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-bottom: 1px;
   pointer-events: none;
 }
 .mc-chest,
@@ -136,16 +141,28 @@
   margin-top: 0.2em;
   color: #a0a0a0;
 }
-.mc-count {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
+.mc-stack {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  line-height: 1;
+  white-space: nowrap;
   color: white;
   text-shadow: 1px 1px #333;
+}
+.mc-count {
+  position: absolute;
+  /* Keep the one-pixel text shadow inside the 16×16 sprite at every GUI scale. */
+  right: 1px;
+  bottom: 1px;
+  pointer-events: none;
 }
 .minecraft .mc-button {
   display: block;
   width: 200px;
+  max-width: 100%;
   height: 20px;
   border: 3px solid transparent;
   border-image: url(/minecraft/button.png) 3 fill repeat;
@@ -196,6 +213,8 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
+  min-height: 88px;
+  container-type: size;
   text-align: center;
 }
 .mc-dialog-title,
@@ -212,9 +231,16 @@
   background: #0003;
 }
 .mc-dialog-title {
+  line-height: 1.25;
   box-shadow:
     0 1px #0009,
     0 2px #ffffff30;
+}
+.mc-dialog-title > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .mc-footer {
   box-shadow:
@@ -237,12 +263,24 @@
 }
 .mc-dialog-body > * {
   flex: none;
+  max-width: 100%;
 }
 .mc-dialog-body > :first-child {
   margin-top: auto;
 }
 .mc-dialog-body > :last-child {
   margin-bottom: auto;
+}
+@container (max-height: 135px) {
+  .mc-dialog-title,
+  .mc-footer {
+    min-height: 24px;
+    padding-block: 2px;
+  }
+  .mc-dialog-body {
+    padding-block: 6px;
+    gap: 6px;
+  }
 }
 .mc-actions {
   display: grid;
@@ -253,8 +291,7 @@
 .mc-actions .mc-button {
   width: 100%;
 }
-.mc-body-item {
-  position: relative;
+.mc-dialog-body > .mc-stack {
   margin: 4px;
 }
 .mc-input-label {
@@ -285,15 +322,20 @@
   text-align: center;
 }
 .mc-slider input {
+  display: block;
   appearance: none;
   width: 100%;
   height: 100%;
   background-image: url(/minecraft/slider.png);
   cursor: pointer;
 }
-.mc-slider span {
+.mc-slider > span {
   position: absolute;
   inset: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 .mc-slider input::-webkit-slider-thumb {
@@ -315,50 +357,68 @@
 .mc-chat {
   width: 100%;
   height: 100%;
+  min-height: 88px;
   text-align: left;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 2px 2px 0;
+  container-type: size;
 }
 .mc-chat-log {
-  position: absolute;
-  bottom: 42px;
-  left: 2px;
-  width: min(320px, 98%);
+  position: relative;
+  width: min(320px, 100%);
+  overflow: auto;
   background: #0008;
   line-height: 9px;
   padding: 1px 2px;
+}
+.mc-chat-log button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .mc-chat-log button:hover,
 .mc-chat-log button:focus-visible {
   text-decoration: underline;
 }
 .mc-chat form {
-  position: absolute;
-  bottom: 2px;
-  left: 2px;
-  right: 2px;
+  flex: none;
+  margin-bottom: 2px;
 }
 .mc-chat form input {
+  display: block;
   width: 100%;
   background: #0008;
   padding: 2px;
   height: 12px;
 }
 .mc-crosshair {
-  background: url(/minecraft/crosshair.png) center/100% 100%;
-  width: 15px;
-  height: 15px;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  flex: 1 0 15px;
+  background: url(/minecraft/crosshair.png) center min(50cqh - 8.5px, 100%) / 15px 15px no-repeat;
+}
+@container (max-height: 150px) {
+  .mc-crosshair {
+    display: none;
+  }
 }
 .mc-hud {
-  position: absolute;
-  bottom: 0;
+  position: relative;
+  flex: none;
+  align-self: center;
   width: 182px;
   height: 39px;
-  left: 50%;
-  margin-left: -91px;
+}
+@container (max-width: 183px) {
+  .mc-hud {
+    zoom: 0.85;
+  }
+}
+@container (max-width: 158px) {
+  .mc-hud {
+    zoom: 0.75;
+  }
 }
 .mc-hotbar {
   background-image: url(/minecraft/hotbar.png);
@@ -378,12 +438,6 @@
   top: -1px;
   left: -1px;
   background: url(/minecraft/hotbar_selection.png);
-}
-.mc-hotbar > span {
-  position: relative;
-  display: block;
-  width: 16px;
-  height: 16px;
 }
 .mc-hearts,
 .mc-food {

@@ -569,6 +569,8 @@ kbd {
 }
 .empty > div {
   display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 10px;
 }
@@ -622,6 +624,12 @@ kbd {
   }
   .library-section + .library-section {
     margin-top: 10px;
+  }
+}
+@media (min-width: 741px) and (max-height: 520px) {
+  .studio {
+    --header-height: 48px;
+    min-height: 390px;
   }
 }
 @media (max-width: 1180px) {
@@ -765,16 +773,40 @@ kbd {
     width: 27px;
   }
 }
-@media (max-width: 380px) {
-  .brand img {
-    display: none;
-  }
+@media (max-width: 400px) {
   .topbar {
     padding-inline: 6px 10px;
     gap: 3px;
   }
   .toolbar {
     gap: 5px;
+  }
+}
+@media (max-width: 380px) {
+  .brand img {
+    display: none;
+  }
+}
+@media (max-width: 345px) {
+  .topbar {
+    padding-inline: 6px;
+  }
+  .project {
+    font-size: 13px;
+    gap: 2px;
+  }
+  .toolbar .export {
+    width: 34px;
+    padding: 0;
+  }
+  .toolbar .export span {
+    display: none;
+  }
+}
+@media (max-width: 310px) {
+  :root {
+    --edge: 10px;
+    --side-pad: 14px;
   }
 }
 @media (any-hover: none) {

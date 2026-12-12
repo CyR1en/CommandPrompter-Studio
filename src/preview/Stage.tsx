@@ -92,7 +92,8 @@ export function Stage({
   const { view, w, h, fill, clear } = content(p, answer, settings.empty, settings.resultItem);
   const { zoom, scene, custom } = settings;
   const title = showTitle && isPrompt(p) && p.title_display;
-  const scale = Math.max(0.5, Math.min((size.w - 36) / w, (size.h - 114) / h));
+  // The viewport excludes the status row and toolbar, including safe-area padding.
+  const scale = Math.max(0.5, Math.min((size.w - 36) / w, size.h / h));
   const base = fill
     ? Math.min(2.5, Math.max(1, Math.min(size.w / w, size.h / h)))
     : scale < 2
@@ -109,7 +110,6 @@ export function Stage({
         (clear || title ? "clear-scene " : "") +
         (scene === "grid" && !custom ? "grid-scene" : "")
       }
-      ref={ref}
     >
       <div
         className="wallpaper"
@@ -121,8 +121,8 @@ export function Stage({
               : "url(/" + scene + ".webp)",
         }}
       />
-      {size.w > 0 && (
-        <div className="mc-viewport">
+      <div className="mc-viewport" ref={ref}>
+        {size.w > 0 && size.h > 0 && (
           <div className="minecraft" style={{ zoom: ratio, width: sx, height: sy }} key={key}>
             {title ? (
               <div className="mc-before-title">
@@ -143,8 +143,8 @@ export function Stage({
               view
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {children}
     </div>
   );

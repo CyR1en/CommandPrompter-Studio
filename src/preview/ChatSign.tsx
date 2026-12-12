@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { OfKind } from "../model";
 import type { Answer } from "./Inventory";
 import { hotbar } from "./sample";
-import { Item } from "./Item";
+import { ItemStack } from "./Item";
 import { Mini, plain } from "./Text";
 import { GameControl } from "./GameControl";
 
@@ -16,13 +16,7 @@ function Hud({ empty }: { empty: boolean }) {
       </div>
       <div className="mc-level">24</div>
       <div className="mc-hotbar">
-        {!empty &&
-          hotbar.map((v, i) => (
-            <span key={i}>
-              <Item size={16} name={v.name} />
-              {v.amount && <span className="mc-count">{v.amount}</span>}
-            </span>
-          ))}
+        {!empty && hotbar.map((v, i) => <ItemStack key={i} name={v.name} amount={v.amount} />)}
       </div>
     </div>
   );
@@ -45,7 +39,6 @@ export function Chat({
   return (
     <div className="mc-chat">
       <div className="mc-crosshair" />
-      <Hud empty={empty} />
       <div className="mc-chat-log">
         {p.type === "chat" ? (
           <>
@@ -87,6 +80,7 @@ export function Chat({
           </>
         )}
       </div>
+      <Hud empty={empty} />
       {p.type === "chat" && (
         <form
           onSubmit={(e) => {

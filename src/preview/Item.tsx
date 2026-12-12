@@ -20,3 +20,16 @@ export function Item({ name, size = 20 }: { name: string; size?: number }) {
   };
   return <span style={style} aria-hidden="true" />;
 }
+
+export function ItemStack({ name, amount = 1 }: { name: string; amount?: number }) {
+  return (
+    <span className="mc-stack">
+      <Item name={name} size={16} />
+      {amount > 99 ? (
+        <span>× {amount}</span>
+      ) : amount > 1 ? (
+        <span className="mc-count">{amount}</span>
+      ) : null}
+    </span>
+  );
+}

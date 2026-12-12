@@ -79,8 +79,11 @@
   flex: 1;
   position: relative;
   --pad: 16px;
+  --control-height: 35px;
 }
 .stage {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   background: #0c0e10;
   isolation: isolate;
   position: relative;
@@ -128,8 +131,7 @@
   background-size: 18px 18px;
 }
 .mc-viewport {
-  position: absolute;
-  inset: 0;
+  grid-row: 2;
   overflow: auto;
   display: flex;
   scrollbar-width: thin;
@@ -140,8 +142,10 @@
 }
 .mc-before-title {
   display: grid;
-  align-content: center;
-  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  min-height: 100%;
+  padding: 4px;
 }
 .glass {
   display: flex;
@@ -157,10 +161,18 @@
   font-size: 12px;
   letter-spacing: -0.08px;
 }
+.live,
+.sample-result,
+.intro-exit {
+  grid-row: 1;
+  justify-self: center;
+  margin: var(--pad) var(--pad) 6px;
+  max-width: calc(100% - 2 * var(--pad));
+  min-width: 0;
+}
 .live {
-  position: absolute;
-  left: var(--pad);
-  top: var(--pad);
+  justify-self: start;
+  margin-bottom: calc(var(--control-height) + 6px - 28px);
   gap: 7px;
   height: 28px;
   padding: 0 11px;
@@ -176,6 +188,7 @@
   box-shadow: 0 0 9px #75f8ad66;
 }
 .scene-controls {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -183,14 +196,14 @@
   pointer-events: none;
 }
 .with-overlay .scene-controls {
-  position: absolute;
-  inset: auto var(--pad) var(--pad);
+  grid-row: 3;
+  margin: 6px var(--pad) var(--pad);
 }
 .with-bar .scene-controls {
   margin-top: 12px;
 }
 .scene-controls .glass {
-  height: 35px;
+  height: var(--control-height);
   pointer-events: auto;
 }
 .scene-controls .glass:not(:first-child) {
@@ -245,12 +258,8 @@
 }
 .sample-result,
 .intro-exit {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: var(--pad);
-  max-width: calc(100% - 2 * var(--pad));
-  padding: 9px 14px;
+  height: var(--control-height);
+  padding: 0 14px;
   gap: 9px;
   width: max-content;
   background-color: #0c1014de;
@@ -288,7 +297,7 @@
   margin: 12px 16px calc(12px + env(safe-area-inset-bottom));
 }
 .theater .with-overlay .scene-controls {
-  bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+  margin-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
 }
 .reference {
   display: flex;
@@ -400,6 +409,7 @@
 }
 .code-editor,
 .loading {
+  min-width: 0;
   min-height: 0;
   flex: 1;
 }
@@ -528,8 +538,8 @@
     gap: 5px;
     padding-inline: 8px;
   }
-  .scene-controls .glass {
-    height: 32px;
+  .scene {
+    --control-height: 32px;
   }
   .scene-controls .icon-button {
     width: 27px;
@@ -551,5 +561,24 @@
   }
   .scene {
     --pad: 9px;
+  }
+  .code-footer {
+    padding: 10px;
+    gap: 6px;
+  }
+  .code-footer button {
+    padding-inline: 10px;
+  }
+}
+@media (min-width: 741px) and (max-height: 520px) {
+  .canvas-header,
+  .reference {
+    padding-block: 6px;
+  }
+  .with-bar .scene-controls {
+    margin-top: 8px;
+  }
+  .scene {
+    --pad: 8px;
   }
 }
