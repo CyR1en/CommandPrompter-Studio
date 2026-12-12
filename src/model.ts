@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { parseTree, printParseErrorCode, type Node, type ParseError } from "jsonc-parser";
 
+// The static site disallows dynamic script evaluation. Skip Zod's runtime
+// code-generation probe so parsing also stays quiet under strict CSPs.
+z.config({ jitless: true });
+
 // A draft can have temporarily incomplete fields. Structure is checked at the
 // boundary, content is checked live. Never silently strip unknown JSON keys.
 const text = z.string();

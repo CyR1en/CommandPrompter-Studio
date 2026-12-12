@@ -16,6 +16,11 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error") list.push(m.text());
   });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      console.error("Content policy blocked", event.violatedDirective, event.blockedURI);
+    });
+  });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Rename Item" })).toBeVisible();
 });
