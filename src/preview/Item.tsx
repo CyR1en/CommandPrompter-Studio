@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import sheet from "../generated/items.json";
 import { resolveIcon, type Layer, type PreviewItem } from "../pack/models";
-import { drawOnce, spriteTransform } from "../pack/geometry";
+import { spriteTransform } from "../pack/geometry";
 import { usePack } from "../pack/PackContext";
 import { materialKey } from "../templates";
 
@@ -61,6 +61,7 @@ function Texture({
   fail: () => void;
 }) {
   const ref = useRef<HTMLImageElement>(null);
+  const { drawOnce } = usePack();
   const failed = useEffectEvent(fail);
   useLayoutEffect(() => {
     const img = ref.current;
@@ -70,16 +71,16 @@ function Texture({
     function show(image: Blob) {
       if (active && img) release = attach(img, image);
     }
-    if (layer.kind === "geometry")
-      void drawOnce(layer.model, layer.geometry).then(show, () => {
+    if (layer.kind === "texture" && !layer.image.frame) show(layer.image.blob);
+    else
+      void drawOnce(layer).then(show, () => {
         if (active) failed();
       });
-    else show(layer.image);
     return () => {
       active = false;
       release?.();
     };
-  }, [layer]);
+  }, [layer, drawOnce]);
   return <img ref={ref} alt="" draggable={false} style={{ transform }} onError={fail} />;
 }
 

@@ -1,7 +1,14 @@
 import type { AnvilButton } from "../model";
 import sheet from "../generated/items.json";
 import { materialKey } from "../templates";
-import { blockDisplay, cubeFaces, type Face, type Geometry, type Transform } from "./geometry";
+import {
+  blockDisplay,
+  cubeFaces,
+  type Face,
+  type Geometry,
+  type TextureSource,
+  type Transform,
+} from "./geometry";
 
 export const maxPackBytes = 128 * 1024 * 1024;
 export type ModelSettings = Partial<Pick<AnvilButton, "item_model" | "custom_model_data">>;
@@ -31,14 +38,14 @@ export type Model = {
 export type ResourcePack = {
   items: Map<string, Definition>;
   models: Map<string, Model>;
-  textures: Map<string, Blob>;
+  textures: Map<string, TextureSource>;
   variants: Map<string, number[]>;
   skipped: number;
 };
 
 export type Layer =
   | { kind: "atlas"; name: string; gui?: Transform }
-  | { kind: "texture"; image: Blob; gui?: Transform }
+  | { kind: "texture"; image: TextureSource; gui?: Transform }
   | { kind: "geometry"; model: Model; geometry: Geometry };
 export type Icon = { kind: "layers"; layers: Layer[] } | { kind: "fallback"; reason: string };
 
@@ -110,7 +117,7 @@ function layersFor(pack: ResourcePack, id: string, layers: Layer[]): string | un
   if (faces) {
     const model = pack.models.get(id);
     if (!model || !faces.length) return "Unsupported geometry in " + id + ".";
-    const images = new Map<string, Blob>();
+    const images = new Map<string, TextureSource>();
     for (const { texture } of faces) {
       if (images.has(texture)) continue;
       // Faces can use a bare texture slot as well as the usual #slot form.

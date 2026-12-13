@@ -333,9 +333,22 @@ test("dropping a ZIP updates repeated filler slots and shares their texture unti
   expect(
     await panes.evaluateAll((images) => new Set(images.map((img) => img.getAttribute("src"))).size),
   ).toBe(1);
+  await page.keyboard.press("Escape");
+  const renderWorkers = () =>
+    page.workers().filter((worker) => worker.url().includes("render.worker")).length;
+  expect(renderWorkers()).toBe(0);
+  await field(page, "Filler model").fill("test:ui/block");
+  await expect(panes.first()).toHaveJSProperty("naturalWidth", 64);
+  await expect.poll(renderWorkers).toBe(1);
+  await expect(panes).toHaveCount(24);
+  expect(
+    await panes.evaluateAll((images) => new Set(images.map((img) => img.getAttribute("src"))).size),
+  ).toBe(1);
+  await button(page, "Resource pack").click();
   await button(page, "Remove resource pack").click();
   await expect(panes).toHaveCount(0);
-  await expect(field(page, "Filler model")).toHaveValue("test:ui/accept");
+  await expect.poll(renderWorkers).toBe(0);
+  await expect(field(page, "Filler model")).toHaveValue("test:ui/block");
 });
 
 test("a textured cube uses the GUI projection and retains all three shaded faces", async ({ page }) => {
@@ -363,4 +376,64 @@ test("a textured cube uses the GUI projection and retains all three shaded faces
     expect(green).toBeGreaterThan(blue);
   }
   expect(new Set(samples.slice(1).map((color) => color[1])).size).toBe(3);
+});
+
+test("cuboids sample the full static PNG and crop only an animation's declared first frame", async ({
+  page,
+}) => {
+  async function stripes(width: number, height: number) {
+    const pixels = Buffer.alloc(3 * width * height);
+    for (let i = 0; i < width * height; i++) pixels.set(i < (width * height) / 2 ? green : blue, 3 * i);
+    return sharp(pixels, { raw: { width, height, channels: 3 } })
+      .png()
+      .toBuffer();
+  }
+  const tall = await stripes(16, 32);
+  const files: Record<string, Uint8Array> = {
+    "assets/test/textures/item/tall.png": tall,
+    "assets/test/textures/item/strip.png": await stripes(16, 1),
+    "assets/test/textures/item/animated.png": tall,
+    "assets/test/textures/item/animated.png.mcmeta": json({
+      animation: { frames: [{ index: 1, time: 4 }, 0] },
+    }),
+  };
+  for (const name of ["tall", "strip", "animated"]) {
+    files["assets/test/items/" + name + ".json"] = json({ model: model("test:item/" + name) });
+    files["assets/test/models/item/" + name + ".json"] = json({
+      textures: { front: "test:item/" + name },
+      elements: [
+        { from: [0, 0, 0], to: [16, 16, 1], shade: false, faces: { south: { texture: "#front" } } },
+      ],
+    });
+  }
+  await button(page, "Resource pack").click();
+  await packInput(page).setInputFiles({
+    name: "sheets.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(zipSync(files)),
+  });
+  await expect(page.locator(".pack-name")).toContainText("sheets.zip");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Input item/ }).click();
+  const image = button(page, "Excalibur").locator("img");
+  async function samples(name: string) {
+    await field(page, "Item model").fill("");
+    await expect(image).toHaveCount(0);
+    await field(page, "Item model").fill("test:" + name);
+    await expect(image).toHaveJSProperty("naturalWidth", 64);
+    return image.evaluate((el: HTMLImageElement) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(el, 0, 0);
+      return [
+        [16, 16],
+        [48, 16],
+        [16, 48],
+      ].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    });
+  }
+  expect(await samples("tall")).toEqual([green, green, blue]);
+  expect(await samples("strip")).toEqual([green, blue, green]);
+  expect(await samples("animated")).toEqual([blue, blue, blue]);
 });

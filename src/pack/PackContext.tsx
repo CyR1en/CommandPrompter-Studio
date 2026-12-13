@@ -1,12 +1,14 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ImportResult } from "./pack.worker";
 import { maxPackBytes, type ResourcePack } from "./models";
+import { createRenderer } from "./renderer";
 
 type PackState = {
   pack?: ResourcePack & { name: string };
   loading: boolean;
   error: string;
   load: (file?: File) => void;
+  drawOnce: ReturnType<typeof createRenderer>["drawOnce"];
 };
 
 const Context = createContext<PackState | null>(null);
@@ -20,6 +22,8 @@ export function usePack() {
 // Packs belong to the tab, independently of the current library, connection and undo history.
 export function PackProvider({ children }: { children: ReactNode }) {
   const [pack, setPack] = useState<PackState["pack"]>();
+  const renderer = useMemo(createRenderer, [pack]);
+  useEffect(() => renderer.stop, [renderer]);
   const [file, read] = useState<File>();
   const [error, report] = useState("");
   function load(next?: File) {
@@ -61,5 +65,9 @@ export function PackProvider({ children }: { children: ReactNode }) {
       worker.terminate();
     };
   }, [file]);
-  return <Context value={{ pack, error, loading: !!file, load }}>{children}</Context>;
+  return (
+    <Context value={{ pack, error, loading: !!file, load, drawOnce: renderer.drawOnce }}>
+      {children}
+    </Context>
+  );
 }

@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { maxPackBytes, type Definition, type Model, type ResourcePack } from "./models";
-import { display, facesOf } from "./geometry";
+import { display, facesOf, type TextureSource } from "./geometry";
 import sheet from "../generated/items.json";
 
 const MiB = 1024 * 1024;
@@ -123,7 +123,43 @@ function readModel(json: Record<string, unknown>): Model | undefined {
   };
 }
 
-function texture(bytes: Uint8Array) {
+function firstFrame(metadata: Uint8Array, sheetWidth: number, sheetHeight: number) {
+  let json: unknown;
+  try {
+    json = JSON.parse(decoder.decode(metadata));
+  } catch {
+    return;
+  }
+  if (!object(json) || !object(json.animation)) return;
+  const { width, height, frames } = json.animation;
+  const side = Math.min(sheetWidth, sheetHeight);
+  const w = width ?? (height === undefined ? side : sheetWidth);
+  const h = height ?? (width === undefined ? side : sheetHeight);
+  if (
+    typeof w !== "number" ||
+    !Number.isInteger(w) ||
+    w <= 0 ||
+    sheetWidth % w ||
+    typeof h !== "number" ||
+    !Number.isInteger(h) ||
+    h <= 0 ||
+    sheetHeight % h
+  )
+    return;
+  const columns = sheetWidth / w;
+  const first: unknown = Array.isArray(frames) ? frames[0] : undefined;
+  const index = object(first) ? first.index : (first ?? 0);
+  if (
+    typeof index !== "number" ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= columns * (sheetHeight / h)
+  )
+    return;
+  return { x: (index % columns) * w, y: Math.floor(index / columns) * h, width: w, height: h };
+}
+
+function texture(bytes: Uint8Array, metadata?: Uint8Array): TextureSource | undefined {
   if (bytes.length < 45) return;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (
@@ -136,11 +172,14 @@ function texture(bytes: Uint8Array) {
   const width = view.getUint32(16),
     height = view.getUint32(20);
   if (!width || !height || width > 4096 || height > 16384 || width * height > 4194304) return;
-  return new Blob([bytes.slice()], { type: "image/png" });
+  return {
+    blob: new Blob([bytes.slice()], { type: "image/png" }),
+    frame: metadata && firstFrame(metadata, width, height),
+  };
 }
 
 const asset =
-  /^assets\/([a-z0-9_.-]+)\/(?:(items|models)\/([a-z0-9_./-]+)\.json|textures\/([a-z0-9_./-]+)\.png)$/;
+  /^assets\/([a-z0-9_.-]+)\/(?:(items|models)\/([a-z0-9_./-]+)\.json|textures\/([a-z0-9_./-]+)\.png(?:\.mcmeta)?)$/;
 const invalidZip = "Couldn’t read this ZIP. Choose an unencrypted Java resource pack.";
 class PackError extends Error {}
 
@@ -237,7 +276,7 @@ function extract(bytes: Uint8Array) {
         if (!Number.isSafeInteger(originalSize) || (!compression && size !== originalSize))
           throw new PackError(invalidZip);
         total += originalSize;
-        if (name.endsWith(".json")) jsonSize += originalSize;
+        if (name.endsWith(".json") || name.endsWith(".mcmeta")) jsonSize += originalSize;
         if (originalSize > 16 * MiB || total > maxPackBytes || jsonSize > 24 * MiB)
           throw new PackError(
             "Pack is too large. Keep assets under 128 MiB, JSON under 24 MiB and each file under 16 MiB.",
@@ -265,12 +304,13 @@ export function readPack(bytes: Uint8Array): ResourcePack {
     skipped: 0,
   };
   for (const [path, bytes] of files) {
+    if (path.endsWith(".mcmeta")) continue;
     const match = asset.exec(path);
     if (!match) continue;
     const [, namespace, section, file, png] = match;
     const key = namespace + ":" + (file || png);
     if (png) {
-      const image = texture(bytes);
+      const image = texture(bytes, files.get(path + ".mcmeta"));
       if (image) pack.textures.set(key, image);
       else pack.skipped++;
       continue;

@@ -607,8 +607,7 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  object-fit: cover;
-  object-position: top left;
+  object-fit: fill;
 }
 .pack-popup,
 .pack-controls {

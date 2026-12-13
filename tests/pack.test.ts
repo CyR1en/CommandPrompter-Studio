@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { readPack } from "../src/pack/readPack";
 import { resolveIcon, type ResourcePack } from "../src/pack/models";
-import { rasterize, spriteTransform } from "../src/pack/geometry";
+import { facesOf, rasterize, spriteTransform } from "../src/pack/geometry";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
@@ -145,6 +145,40 @@ test("generated layers inherit the same GUI scale and translation as their paren
   }
 });
 
+test("texture framing requires animation metadata and respects frame order and bounds", () => {
+  const sheet = Buffer.from(png);
+  sheet.writeUInt32BE(16, 16);
+  sheet.writeUInt32BE(32, 20);
+  const frame = (metadata?: unknown) => {
+    const path = "minecraft/textures/item/paper.png";
+    const pack = readPack(
+      zip({
+        [path]: sheet,
+        ...(metadata ? { [path + ".mcmeta"]: metadata } : {}),
+      }),
+    );
+    return pack.textures.get("minecraft:item/paper")!.frame;
+  };
+  assert.equal(frame(), undefined);
+  assert.equal(frame({ texture: { blur: true } }), undefined);
+  assert.deepEqual(frame({ animation: {} }), { x: 0, y: 0, width: 16, height: 16 });
+  assert.deepEqual(frame({ animation: { width: 8, height: 16, frames: [3, 0] } }), {
+    x: 8,
+    y: 16,
+    width: 8,
+    height: 16,
+  });
+  assert.deepEqual(frame({ animation: { height: 8, frames: [{ index: 3 }] } }), {
+    x: 0,
+    y: 24,
+    width: 16,
+    height: 8,
+  });
+  assert.equal(frame({ animation: { frames: [2] } }), undefined);
+  assert.equal(frame({ animation: { width: 0 } }), undefined);
+  assert.equal(frame({ animation: { height: 7 } }), undefined);
+});
+
 test("cuboids respect face rotation, depth, transparent pixels and inherited texture overrides", () => {
   const pack = readPack(
     zip({
@@ -188,6 +222,37 @@ test("cuboids respect face rotation, depth, transparent pixels and inherited tex
   assert.deepEqual(pixel(42, 24), [255, 0, 0, 255]);
   assert.deepEqual(pixel(22, 40), [0, 255, 0, 255]);
   assert.deepEqual(pixel(12, 24), [0, 255, 0, 255]);
+});
+
+test("translucent faces blend by pixel depth over an opaque base or a transparent background", () => {
+  const face = (texture: string, z: number) =>
+    facesOf([{ from: [0, 0, 0], to: [16, 16, z], shade: false, faces: { south: { texture } } }])![0];
+  const solid = (...channels: number[]) => ({
+    width: 1,
+    height: 1,
+    data: new Uint8ClampedArray(channels),
+  });
+  const images = new Map([
+    ["red", solid(255, 0, 0, 128)],
+    ["blue", solid(0, 0, 255, 128)],
+    ["green", solid(0, 255, 0, 255)],
+  ]);
+  const front = face("red", 12);
+  const middle = face("blue", 8);
+  const base = face("green", 4);
+  const hidden = face("red", 1);
+  const pixel = (...faces: (typeof front)[]) => [...rasterize(faces, undefined, images).slice(0, 4)];
+  assert.deepEqual(pixel(front, base), [128, 127, 0, 255]);
+  assert.deepEqual(pixel(base, front), [128, 127, 0, 255]);
+  assert.deepEqual(pixel(front, hidden, base, middle), [128, 63, 64, 255]);
+  assert.deepEqual(pixel(middle, base, hidden, front), [128, 63, 64, 255]);
+  assert.deepEqual(pixel(front, middle), [170, 0, 85, 192]);
+  assert.deepEqual(pixel(middle), [0, 0, 255, 128]);
+  const sloped = face("red", 12);
+  sloped.plane[1][2] = 4;
+  const crossing = rasterize([sloped, middle], undefined, images);
+  assert.deepEqual([...crossing.slice(0, 4)], [170, 0, 85, 192]);
+  assert.deepEqual([...crossing.slice(63 * 4, 64 * 4)], [85, 0, 170, 192]);
 });
 
 test("legacy overrides use the last applicable custom model data predicate in file order", () => {

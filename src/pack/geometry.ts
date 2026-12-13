@@ -4,7 +4,11 @@ type UV = [number, number, number, number];
 type Plane = [Point, Point, Point];
 export type Transform = { rotation: Point; scale: Point; translation: Point };
 export type Face = { plane: Plane; texture: string; uv: UV; turns: number; shade: boolean };
-export type Geometry = { faces: Face[]; gui?: Transform; images: Map<string, Blob> };
+export type TextureSource = {
+  blob: Blob;
+  frame?: { x: number; y: number; width: number; height: number };
+};
+export type Geometry = { faces: Face[]; gui?: Transform; images: Map<string, TextureSource> };
 
 const zero: Point = [0, 0, 0];
 const center: Point = [8, 8, 8];
@@ -129,8 +133,32 @@ export function cubeFaces(parent: string) {
   return facesOf([{ from: zero, to: [16, 16, 16], faces }]);
 }
 
-const size = 64;
+export const size = 64;
 type Pixels = Pick<ImageData, "width" | "height" | "data">;
+type Fragment = { depth: number; alpha: number; r: number; g: number; b: number };
+
+function composite(output: Uint8ClampedArray, offset: number, depth: number, layers: Fragment[]) {
+  // The base pixel is either opaque or untouched. Accumulate premultiplied colors
+  // and only convert back to straight RGBA when writing the final pixel.
+  let r = output[offset],
+    g = output[offset + 1],
+    b = output[offset + 2],
+    a = output[offset + 3] / 255;
+  layers.sort((left, right) => left.depth - right.depth);
+  for (const layer of layers) {
+    if (layer.depth < depth) continue;
+    const keep = 1 - layer.alpha;
+    r = layer.r * layer.alpha + r * keep;
+    g = layer.g * layer.alpha + g * keep;
+    b = layer.b * layer.alpha + b * keep;
+    a = layer.alpha + a * keep;
+  }
+  output[offset] = r / a;
+  output[offset + 1] = g / a;
+  output[offset + 2] = b / a;
+  output[offset + 3] = a * 255;
+}
+
 export function rasterize(
   faces: Face[],
   gui: Transform | undefined,
@@ -145,7 +173,11 @@ export function rasterize(
     return [(x * size) / 16, ((16 - y) * size) / 16, (z * size) / 16];
   };
   const output = new Uint8ClampedArray(size * size * 4);
-  const depth = new Float32Array(size * size).fill(-Infinity);
+  // Process one scanline at a time. Even dense stacks of transparent faces only
+  // retain fragments for a single row, and opaque pixels need no fragment lists.
+  const depth = new Float64Array(size);
+  const fragments = Array.from({ length: size }, (): Fragment[] => []);
+  const rows = Array.from({ length: size }, (): ((py: number) => void)[] => []);
   for (const face of faces) {
     const image = images.get(face.texture);
     if (!image) continue;
@@ -166,16 +198,15 @@ export function rasterize(
     const y0 = Math.max(0, Math.floor(y + Math.min(0, dy) + Math.min(0, ey)));
     const x1 = Math.min(size, x + Math.max(0, dx) + Math.max(0, ex));
     const y1 = Math.min(size, y + Math.max(0, dy) + Math.max(0, ey));
-    for (let py = y0; py < y1; py++)
+    const scan = (py: number) => {
       for (let px = x0; px < x1; px++) {
         const ox = px + 0.5 - x,
           oy = py + 0.5 - y;
         let s = (ox * ey - oy * ex) / det,
           t = (oy * dx - ox * dy) / det;
         if (s < 0 || s >= 1 || t < 0 || t >= 1) continue;
-        const d = z + s * dz + t * ez,
-          i = py * size + px;
-        if (depth[i] > d) continue;
+        const d = z + s * dz + t * ez;
+        if (depth[px] > d) continue;
         for (let turn = 0; turn < face.turns % 4; turn++) [s, t] = [t, 1 - s];
         const u = Math.floor(((u0 + s * (u1 - u0)) * image.width) / 16);
         const v = Math.floor(((v0 + t * (v1 - v0)) * image.height) / 16);
@@ -183,55 +214,33 @@ export function rasterize(
           4 *
           ((((v % image.height) + image.height) % image.height) * image.width +
             (((u % image.width) + image.width) % image.width));
-        if (!image.data[source + 3]) continue;
-        depth[i] = d;
-        for (let channel = 0; channel < 3; channel++)
-          output[4 * i + channel] = image.data[source + channel] * light;
-        output[4 * i + 3] = image.data[source + 3];
+        const alpha = image.data[source + 3];
+        if (!alpha) continue;
+        const r = image.data[source] * light,
+          g = image.data[source + 1] * light,
+          b = image.data[source + 2] * light;
+        if (alpha < 255) {
+          fragments[px].push({ depth: d, alpha: alpha / 255, r, g, b });
+        } else {
+          depth[px] = d;
+          const offset = 4 * (py * size + px);
+          output[offset] = r;
+          output[offset + 1] = g;
+          output[offset + 2] = b;
+          output[offset + 3] = 255;
+        }
       }
+    };
+    for (let py = y0; py < y1; py++) rows[py].push(scan);
   }
-  return output;
-}
-
-async function draw(geometry: Geometry) {
-  const images = new Map<string, ImageData>();
-  const canvas = new OffscreenCanvas(size, size);
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("No drawing context.");
-  for (const [key, image] of geometry.images) {
-    const texture = await createImageBitmap(image);
-    try {
-      const side = Math.min(256, texture.width, texture.height);
-      canvas.width = canvas.height = side;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(
-        texture,
-        0,
-        0,
-        texture.width,
-        Math.min(texture.width, texture.height),
-        0,
-        0,
-        side,
-        side,
-      );
-      images.set(key, ctx.getImageData(0, 0, side, side));
-    } finally {
-      texture.close();
+  for (const [py, row] of rows.entries()) {
+    depth.fill(-Infinity);
+    for (const scan of row) scan(py);
+    for (const [px, layers] of fragments.entries()) {
+      if (!layers.length) continue;
+      composite(output, 4 * (py * size + px), depth[px], layers);
+      layers.length = 0;
     }
   }
-  canvas.width = canvas.height = size;
-  ctx.putImageData(new ImageData(rasterize(geometry.faces, geometry.gui, images), size, size), 0, 0);
-  return canvas.convertToBlob();
-}
-
-// All slots using one model (e.g. a wall of filler panes) share the same render.
-const cache = new WeakMap<object, Promise<Blob>>();
-export function drawOnce(model: object, geometry: Geometry) {
-  let result = cache.get(model);
-  if (!result) {
-    result = draw(geometry);
-    cache.set(model, result);
-  }
-  return result;
+  return output;
 }
