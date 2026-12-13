@@ -8,10 +8,12 @@ import {
   indentOnInput,
 } from "@codemirror/language";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { yaml } from "@codemirror/lang-yaml";
 import { json } from "@codemirror/lang-json";
 import { tags } from "@lezer/highlight";
 
 const colors = HighlightStyle.define([
+  { tag: tags.comment, color: "#9099a6" },
   { tag: tags.propertyName, color: "#a6caff" },
   { tag: tags.string, color: "#9ee6bd" },
   { tag: [tags.number, tags.bool, tags.null], color: "#ffc485" },
@@ -49,17 +51,25 @@ export default function CodeEditor({
   change,
   label,
   readOnly = false,
+  format = "json",
+  startLine,
+  problem,
 }: {
   initial: string;
   change?: (v: string) => void;
   label: string;
   readOnly?: boolean;
+  format?: "json" | "yaml";
+  startLine?: number;
+  problem?: { line: number; col: number };
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const editor = useRef<EditorView>(null);
   const callback = useRef(change);
   callback.current = change;
   useLayoutEffect(() => {
     if (!ref.current) return;
+    const crlf = initial.includes("\r\n");
     const view = new EditorView({
       parent: ref.current,
       doc: initial,
@@ -69,7 +79,7 @@ export default function CodeEditor({
         drawSelection(),
         bracketMatching(),
         indentOnInput(),
-        json(),
+        format === "yaml" ? yaml() : json(),
         syntaxHighlighting(colors),
         EditorView.lineWrapping,
         theme,
@@ -83,11 +93,36 @@ export default function CodeEditor({
         EditorState.readOnly.of(readOnly),
         EditorView.editable.of(!readOnly),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) callback.current?.(update.state.doc.toString());
+          if (update.docChanged) {
+            const content = update.state.doc.toString();
+            callback.current?.(crlf ? content.replaceAll("\n", "\r\n") : content);
+          }
         }),
       ],
     });
-    return () => view.destroy();
-  }, [initial, label, readOnly]);
+    if (startLine && startLine > 1) {
+      const anchor = view.state.doc.line(Math.min(startLine, view.state.doc.lines)).from;
+      view.dispatch({
+        selection: { anchor },
+        effects: EditorView.scrollIntoView(anchor, { y: "start", yMargin: 92 }),
+      });
+    }
+    editor.current = view;
+    return () => {
+      view.destroy();
+      editor.current = null;
+    };
+  }, [initial, label, readOnly, format, startLine]);
+  useLayoutEffect(() => {
+    const view = editor.current;
+    if (!view || !problem) return;
+    const line = view.state.doc.line(Math.min(problem.line, view.state.doc.lines));
+    const anchor = Math.min(line.to, line.from + problem.col - 1);
+    view.dispatch({
+      selection: { anchor },
+      effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+    });
+    view.focus();
+  }, [problem]);
   return <div className="code-editor" ref={ref} />;
 }

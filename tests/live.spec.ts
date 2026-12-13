@@ -132,6 +132,15 @@ test.describe("isolated live server", () => {
       await button(page, "Select rename_item_prompt").click();
       await field(page, "Window title").fill("Server Studio");
       await expect(button(page, "Review changes")).toBeVisible();
+      await button(page, "Configuration").click();
+      await button(page, "Syntax").click();
+      await field(page, "Opening delimiter").fill("[");
+      await field(page, "Closing delimiter").fill("]");
+      await expect(button(page, "Review changes")).toHaveCount(0);
+      await button(page, "Presets").click();
+      await expect(field(page, "Window title")).toHaveValue("Server Studio");
+      await expect(page.locator(".reference code")).toHaveText("<@rename_item_prompt>");
+      await expect(button(page, "Review changes")).toBeVisible();
       expect(raw()).toBe(original);
       await capture("draft");
       for (const width of [
@@ -141,10 +150,8 @@ test.describe("isolated live server", () => {
         await page.evaluate(
           () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
         );
-        const overlap = await page.locator(".topbar").evaluate((bar) => {
-          const bounds = Array.from(
-            bar.querySelectorAll("button,.brand img,.brand strong,.slash,.save-state"),
-          )
+        const overlap = await page.locator(".topbar:visible").evaluate((bar) => {
+          const bounds = Array.from(bar.querySelectorAll("button,.save-state"))
             .filter((el) => el.getBoundingClientRect().width > 0)
             .map((el) => el.getBoundingClientRect());
           return bounds.some(

@@ -1,26 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import {
-  Check,
-  ChevronDown,
-  CircleAlert,
-  CloudOff,
-  Download,
-  FilePlus2,
-  HardDrive,
-  Layers,
-  PanelLeft,
-  Plus,
-  Redo2,
-  RotateCcw,
-  Undo2,
-  Upload,
-  X,
-} from "lucide-react";
+import { Check, CircleAlert, FilePlus2, Plus, RotateCcw, Upload, X } from "lucide-react";
+import { downloadFile, StudioHeader, useNarrowLayout } from "./components/StudioHeader";
 import { Canvas, type CodeDraft } from "./components/Canvas";
-import { IconButton, Tip } from "./components/Controls";
 import { Confirm, ExportFile, ImportFile, NewPreset, Shortcuts } from "./components/Dialogs";
 import { Inspector } from "./components/Inspector";
 import { LibraryPanel } from "./components/Library";
@@ -31,6 +15,8 @@ import { validate } from "./validation";
 import { PublishButton, ServerBadge } from "./live/ConnectionUi";
 import { ServerDialogs } from "./live/Review";
 import { useStudio } from "./live/useStudio";
+import { hasStoredConfig } from "./config/files";
+import { LocalPreview, type LocalSettings } from "./preview/Session";
 
 type Panel =
   | "import"
@@ -41,17 +27,15 @@ type Panel =
   | { create: boolean }
   | { remove: number }
   | { convert: Kind };
-const compact = "(max-width: 1080px)";
+const ConfigStudio = lazy(() => import("./config/ConfigStudio"));
 
-function useNarrowLayout() {
-  const [narrow, set] = useState(() => matchMedia(compact).matches);
-  useEffect(() => {
-    const mq = matchMedia(compact);
-    const changed = () => set(mq.matches);
-    mq.addEventListener("change", changed);
-    return () => mq.removeEventListener("change", changed);
-  }, []);
-  return narrow;
+function initialWorkspace() {
+  try {
+    if (sessionStorage.getItem("cmdp.studio.workspace") === "configuration") return "configuration";
+  } catch {
+    // Storage is optional.
+  }
+  return "presets";
 }
 
 function convert(p: Prompt, kind: Kind): Prompt {
@@ -69,6 +53,24 @@ function convert(p: Prompt, kind: Kind): Prompt {
 }
 
 export default function App({ invitation }: { invitation?: string }) {
+  const [workspace, setWorkspace] = useState(() =>
+    invitation === undefined ? initialWorkspace() : "presets",
+  );
+  const configuring = workspace === "configuration";
+  const [openedConfig, setOpenedConfig] = useState(() => configuring || hasStoredConfig());
+  const [settings, setSettings] = useState<LocalSettings>();
+  function switchWorkspace() {
+    const next = configuring ? "presets" : "configuration";
+    setOpenedConfig(true);
+    setWorkspace(next);
+    window.scrollTo({ top: 0 });
+    notify(undefined);
+    try {
+      sessionStorage.setItem("cmdp.studio.workspace", next);
+    } catch {
+      // Editing is available without browser storage.
+    }
+  }
   const local = useWorkspace();
   const remote = useWorkspace(false);
   const [panel, open] = useState<Panel | null>(null);
@@ -84,7 +86,7 @@ export default function App({ invitation }: { invitation?: string }) {
     remote,
     invitation,
     (text, error = false) => notify({ text, error }),
-    dirty || !!panel || !!sheet,
+    dirty || !!panel || !!sheet || configuring,
   );
   const serverMode = !!live.base;
   const ws = serverMode ? remote : local;
@@ -133,12 +135,7 @@ export default function App({ invitation }: { invitation?: string }) {
     }
   };
   const download = (text: string) => {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "presets.json";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    downloadFile("presets.json", new Blob([text], { type: "application/json" }));
     done("Exported presets.json");
   };
   useEffect(() => {
@@ -176,6 +173,7 @@ export default function App({ invitation }: { invitation?: string }) {
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (
+        configuring ||
         e.defaultPrevented ||
         e.isComposing ||
         panel ||
@@ -223,200 +221,130 @@ export default function App({ invitation }: { invitation?: string }) {
   const list = { ...shared, search, query, filter, create, shortcuts, changed };
   return (
     <Tooltip.Provider delayDuration={400} skipDelayDuration={150}>
-      <div className={"studio" + (serverMode ? " server-workspace" : "")}>
-        <header className="topbar">
-          {narrow && (
-            <IconButton label="Browse presets" disabled={dirty} onClick={() => drawer("browse")}>
-              <PanelLeft size={19} />
-            </IconButton>
-          )}
-          <div className="brand">
-            <img src="/mark.svg" width={33} height={33} alt="" />
-            <strong>CommandPrompter</strong>
-            <span className="slash">/</span>
-            <Menu.Root>
-              <Menu.Trigger
-                type="button"
-                className="project"
-                disabled={dirty}
-                aria-label="Workspace options"
-              >
-                <span>
-                  <span className="project-prefix">Preset </span>Studio
-                </span>
-                <ChevronDown size={14} />
-              </Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Content className="popup menu" sideOffset={10} align="start" collisionPadding={10}>
-                  <Menu.Item className="menu-item" onSelect={() => open("blank")}>
-                    <FilePlus2 />
-                    New blank library
-                  </Menu.Item>
-                  <Menu.Item className="menu-item" onSelect={() => open("restore")}>
-                    <RotateCcw />
-                    Restore examples
-                  </Menu.Item>
-                  <Menu.Separator />
-                  <Menu.Item className="menu-item" onSelect={shortcuts}>
-                    <Layers />
-                    Keyboard shortcuts
-                  </Menu.Item>
-                </Menu.Content>
-              </Menu.Portal>
-            </Menu.Root>
-          </div>
-          <ServerBadge live={live} disabled={dirty} />
-          <div className="toolbar">
-            {(!serverMode || dirty) && (
-              <Tip
-                text={
-                  dirty
-                    ? "Apply or discard the JSON changes to continue."
-                    : ws.saved
-                      ? "Stored in this browser. Export a file to use it on your server."
-                      : "Storage unavailable. Export your work before leaving."
-                }
-              >
-                <span className={"save-state" + (!ws.saved || dirty ? " warn" : "")} tabIndex={0}>
-                  {dirty ? (
-                    <>
-                      <CircleAlert />
-                      Unsaved JSON
-                    </>
-                  ) : ws.saved ? (
-                    <>
-                      <HardDrive />
-                      Saved locally
-                    </>
-                  ) : (
-                    <>
-                      <CloudOff />
-                      Unable to save
-                    </>
-                  )}
-                </span>
-              </Tip>
+      {openedConfig && (
+        <Suspense fallback={configuring && <div className="loading">Opening configuration…</div>}>
+          <ConfigStudio
+            visible={configuring}
+            onSettings={setSettings}
+            switchWorkspace={switchWorkspace}
+            copy={copy}
+            report={(text, error = false) => notify({ text, error })}
+          />
+        </Suspense>
+      )}
+      <LocalPreview value={serverMode ? undefined : settings}>
+        <div hidden={configuring} className={"studio" + (serverMode ? " server-workspace" : "")}>
+          <StudioHeader
+            workspace={ws}
+            switchWorkspace={switchWorkspace}
+            dirty={dirty}
+            browse={narrow ? () => drawer("browse") : undefined}
+            server={<ServerBadge live={live} disabled={dirty} />}
+            publish={serverMode && <PublishButton live={live} disabled={dirty} />}
+            importFile={() => open("import")}
+            exportFile={() => open("export")}
+            shortcuts={shortcuts}
+            menu={
+              <>
+                <Menu.Item className="menu-item" onSelect={() => open("blank")}>
+                  <FilePlus2 />
+                  New blank library
+                </Menu.Item>
+                <Menu.Item className="menu-item" onSelect={() => open("restore")}>
+                  <RotateCcw />
+                  Restore examples
+                </Menu.Item>
+              </>
+            }
+          />
+          <div className="workbench">
+            {!narrow ? (
+              <div className="sidebar" inert={dirty}>
+                <LibraryPanel {...list} />
+              </div>
+            ) : (
+              sheet && (
+                <Dialog.Root open onOpenChange={() => drawer(false)}>
+                  <Dialog.Portal>
+                    <Dialog.Overlay className="scrim" />
+                    <Dialog.Content
+                      aria-describedby={undefined}
+                      className="drawer"
+                      onOpenAutoFocus={(e) => {
+                        e.preventDefault();
+                        // Opening the drawer by touch shouldn't bring up the keyboard.
+                        if (sheet === "browse" && matchMedia("(pointer: coarse)").matches) {
+                          if (e.target instanceof HTMLElement) e.target.focus({ preventScroll: true });
+                        } else search.current?.focus();
+                      }}
+                    >
+                      <Dialog.Title className="sr-only">Preset library</Dialog.Title>
+                      <LibraryPanel {...list} close={() => drawer(false)} />
+                    </Dialog.Content>
+                  </Dialog.Portal>
+                </Dialog.Root>
+              )
             )}
-            <div className="history">
-              <IconButton label="Undo" onClick={ws.undo} disabled={dirty || !ws.canUndo}>
-                <Undo2 size={17} />
-              </IconButton>
-              <IconButton label="Redo" onClick={ws.redo} disabled={dirty || !ws.canRedo}>
-                <Redo2 size={17} />
-              </IconButton>
-            </div>
-            <button
-              type="button"
-              className="secondary import"
-              disabled={dirty}
-              onClick={() => open("import")}
-              aria-label="Import"
-              title="Import presets"
-            >
-              <Upload size={16} />
-              <span>Import</span>
-            </button>
-            <button
-              type="button"
-              className={(serverMode ? "secondary" : "primary") + " export"}
-              disabled={dirty}
-              onClick={() => open("export")}
-              aria-label="Export"
-              title="Export presets"
-            >
-              <Download size={16} />
-              <span>Export</span>
-            </button>
-            {serverMode && <PublishButton live={live} disabled={dirty} />}
-          </div>
-        </header>
-        <div className="workbench">
-          {!narrow ? (
-            <div className="sidebar" inert={dirty}>
-              <LibraryPanel {...list} />
-            </div>
-          ) : (
-            sheet && (
-              <Dialog.Root open onOpenChange={() => drawer(false)}>
-                <Dialog.Portal>
-                  <Dialog.Overlay className="scrim" />
-                  <Dialog.Content
-                    aria-describedby={undefined}
-                    className="drawer"
-                    onOpenAutoFocus={(e) => {
-                      e.preventDefault();
-                      // Opening the drawer by touch shouldn't bring up the keyboard.
-                      if (sheet === "browse" && matchMedia("(pointer: coarse)").matches) {
-                        if (e.target instanceof HTMLElement) e.target.focus({ preventScroll: true });
-                      } else search.current?.focus();
-                    }}
-                  >
-                    <Dialog.Title className="sr-only">Preset library</Dialog.Title>
-                    <LibraryPanel {...list} close={() => drawer(false)} />
-                  </Dialog.Content>
-                </Dialog.Portal>
-              </Dialog.Root>
-            )
-          )}
-          {active ? (
-            <>
-              <Canvas
-                p={active}
-                copy={copy}
-                set={ws.edit}
-                code={draft}
-                draft={code}
-                showTitle={!!intro}
-                stopTitle={() => play(0)}
-                sessionKey={sessionKey}
-                previewLabel={
-                  serverMode
-                    ? live.dirty || live.stale || !live.online
-                      ? "Draft"
-                      : "Server copy"
-                    : undefined
-                }
-              />
-              <div className="properties" inert={dirty}>
-                <Inspector
-                  key={sessionKey}
-                  {...shared}
-                  play={() => {
-                    play(Date.now());
-                    document.querySelector(".canvas")?.scrollIntoView({ block: "start" });
-                  }}
-                  convert={(k) => open({ convert: k })}
+            {active ? (
+              <>
+                <Canvas
+                  p={active}
+                  copy={copy}
+                  set={ws.edit}
+                  code={draft}
+                  draft={code}
+                  showTitle={!!intro}
+                  stopTitle={() => play(0)}
+                  sessionKey={sessionKey}
+                  previewLabel={
+                    serverMode
+                      ? live.dirty || live.stale || !live.online
+                        ? "Draft"
+                        : "Server copy"
+                      : undefined
+                  }
                 />
-              </div>
-            </>
-          ) : (
-            <main className="empty">
-              <img src="/mark.svg" width={54} height={54} alt="" />
-              <h1>Start a preset library</h1>
-              <p>Create your first prompt or import your server’s presets.json.</p>
-              <div>
-                <button className="secondary" onClick={() => open("import")}>
-                  <Upload size={16} />
-                  Import
+                <div className="properties" inert={dirty}>
+                  <Inspector
+                    key={sessionKey}
+                    {...shared}
+                    play={() => {
+                      play(Date.now());
+                      document.querySelector(".canvas")?.scrollIntoView({ block: "start" });
+                    }}
+                    convert={(k) => open({ convert: k })}
+                  />
+                </div>
+              </>
+            ) : (
+              <main className="empty">
+                <img src="/mark.svg" width={54} height={54} alt="" />
+                <h1>Start a preset library</h1>
+                <p>Create your first prompt or import your server’s presets.json.</p>
+                <div>
+                  <button className="secondary" onClick={() => open("import")}>
+                    <Upload size={16} />
+                    Import
+                  </button>
+                  <button className="primary" onClick={() => create(false)}>
+                    <Plus size={16} />
+                    New preset
+                  </button>
+                </div>
+                <button
+                  className="link"
+                  onClick={() => {
+                    ws.replace(starter());
+                    done("Examples restored");
+                  }}
+                >
+                  Explore example presets
                 </button>
-                <button className="primary" onClick={() => create(false)}>
-                  <Plus size={16} />
-                  New preset
-                </button>
-              </div>
-              <button
-                className="link"
-                onClick={() => {
-                  ws.replace(starter());
-                  done("Examples restored");
-                }}
-              >
-                Explore example presets
-              </button>
-            </main>
-          )}
+              </main>
+            )}
+          </div>
         </div>
-      </div>
+      </LocalPreview>
       {creating !== undefined && (
         <NewPreset
           lib={lib}
