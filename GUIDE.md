@@ -13,6 +13,22 @@
 
 For a manual install, back up `plugins/CommandPrompterPaper/presets.json`, put the checked file in its place and run `/cmdp reload` with the reload permission. Reloading ends active prompt sessions. Review commands and their execution identity before bringing a library from another source onto your server.
 
+## Preview a resource pack
+
+Use the Java Edition resource pack ZIP your server sends to players. The console command `cmdp studio` shares presets only. Studio cannot see which packs a player has loaded.
+
+To try it first, [download the sample ZIP](public/studio-demo.zip) and import it below. In the example **Rename Item** preset, expand **Input item**, leave **Item model** empty and set **Model data** to `42` for a green check, `43` for a red cross or `44` for a purple cube. You can also choose the icons by name on any material.
+
+1. In the preview, click **Resource pack** or open the scene menu (**Preview settings**). Choose **Import resource pack** or drop a ZIP on the resource pack controls. You can also start from the browse button beside an item field.
+2. Open an anvil item or a player navigation button. Browse **Item model** for a named key such as `example:ui/accept`, or **Model data** for a number such as `42` on `PAPER`. Use keys and numbers defined by your pack. Choosing a variant for another material updates the related fields together. You can also enter the values directly.
+3. Check the icon in the preview or click **Test prompt**. Existing values in imported presets and paired drafts work immediately. Dialog item bodies support **Item model**. In **Configuration**, use the same pack with the item fields in `prompt-config.yml`.
+
+An item model selects an item definition. If that definition uses custom model data, the number picks a variant within it. Without an explicit item model, Studio uses the material. Studio reads numeric range rules, older custom model data overrides, layered PNGs, common cuboid models and matching pack overlays. Animated textures use a still frame. Lighting, tints and complex models can differ in game. Missing or unsupported models fall back to the base item.
+
+One pack is active per tab. Replace or remove it from the same menu, or reload to clear it. The ZIP stays on your device. Exports and published presets include only your edits. Installing the pack on the server is a separate step.
+
+Use a ZIP up to 128 MiB with `assets/` at its root or inside one enclosing folder. Studio accepts up to 50,000 entries, 128 MiB of unpacked assets, 24 MiB of JSON, 16 MiB per file and 150,000 model faces.
+
 ## Edit configuration
 
 Choose **Configuration** (**Config** on small screens). Each file starts with the plugin's first-run settings. If you have an existing server, import its files first to keep your customizations.
@@ -59,7 +75,7 @@ The editor accepts a full preset file or an individual prompt, highlights invali
 
 ### Preview target
 
-In **Presets**, the **Local config** indicator means the preview uses settings from local YAML files that passed checks. These include chat prefixes, cancellation, answer length, sign wood, the anvil result item, player layout and confirmation controls. Preset overrides take priority. Copied preset tags follow local prompt delimiters. These settings never change the exported preset data. Paired previews use built-in defaults because the server only shares presets.
+In **Presets**, the **Local config** indicator means the preview uses settings from local YAML files that passed checks. These include chat prefixes, cancellation, answer length, sign wood, the anvil result item, player layout and confirmation controls. Preset overrides take priority. Copied preset tags follow local prompt delimiters. These settings never change the exported preset data. Paired previews use built-in configuration defaults and any [resource pack](#preview-a-resource-pack) you open in this tab.
 
 The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics and inventory geometry. It simulates client controls with sample players, equipment, catalog entries and command inputs. GUI scale, display, server settings, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
 

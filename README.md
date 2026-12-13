@@ -15,6 +15,7 @@
 ## Features
 
 - **Live preview** — Try all seven prompt types, from chat and signs to anvils and dialogs.
+- **[Resource packs](./GUIDE.md#preview-a-resource-pack)** — Open a Java Edition ZIP locally and try named item models and custom model data in the preview.
 - **Visual editing** — Pick items, format text and configure what happens after a player answers.
 - **[Configuration](./GUIDE.md#edit-configuration)** — Search both files, change settings visually or edit YAML. Review changes and download either file or a ZIP with both.
 - **Preset libraries** — Import `presets.json`, check for errors and download one preset or the entire library.
