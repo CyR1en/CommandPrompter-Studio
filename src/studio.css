@@ -117,6 +117,9 @@ code {
     env(safe-area-inset-left);
   grid-template-rows: var(--header-height) minmax(0, 1fr);
 }
+.studio[hidden] {
+  display: none;
+}
 .workbench {
   display: grid;
   grid-template-columns: clamp(232px, 18.6vw, 300px) minmax(0, 1fr) clamp(308px, 23.6vw, 392px);
@@ -126,7 +129,8 @@ code {
 .toolbar,
 .history,
 .brand,
-.project,
+.workspace-nav,
+.workspace-nav button,
 .save-state,
 .panel-title,
 .canvas-header,
@@ -146,8 +150,10 @@ code {
   gap: 14px;
 }
 .brand {
-  gap: 10px;
-  min-width: 0;
+  gap: 9px;
+  flex: none;
+  border-radius: 6px;
+  margin-right: 10px;
 }
 .brand img {
   flex: none;
@@ -157,26 +163,38 @@ code {
   font-weight: 660;
   letter-spacing: -0.62px;
 }
-.slash {
-  font-size: 20px;
-  font-weight: 280;
-  color: #63676f;
-  margin-inline: 3px;
-}
-.project {
-  gap: 7px;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 480;
-  letter-spacing: -0.22px;
-  color: #bfc3cb;
-  border-radius: 5px;
-}
-.project > svg {
+.brand > svg {
   color: var(--quiet);
 }
-.project:hover {
+.brand:hover > svg {
   color: var(--text);
+}
+.workspace-nav {
+  gap: 4px;
+}
+.workspace-nav button {
+  font-weight: 520;
+  letter-spacing: -0.15px;
+  border-radius: 8px;
+  padding: 0 13px;
+  height: 36px;
+  font-size: 13.5px;
+  color: #b5bac4;
+  gap: 8px;
+}
+.workspace-nav button[aria-pressed="false"]:not(:disabled):hover {
+  background: #ffffff09;
+  color: var(--text);
+}
+.workspace-nav button[aria-pressed="true"] {
+  font-weight: 580;
+  color: var(--mint);
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px #79edb411;
+  cursor: default;
+}
+.workspace-nav button:disabled:not([aria-pressed="true"]) {
+  opacity: 0.48;
 }
 .toolbar {
   gap: 10px;
@@ -649,6 +667,20 @@ kbd {
     gap: 10px;
   }
 }
+@media (min-width: 1081px) and (max-width: 1230px) {
+  .topbar {
+    gap: 10px;
+  }
+  .workspace-nav button {
+    padding-inline: 8px;
+  }
+  .brand {
+    margin-right: 0;
+  }
+  .server-badge:not(.connected):not(.dropped) span {
+    display: none;
+  }
+}
 @media (max-width: 1080px) {
   .workbench {
     grid-template-columns: minmax(0, 1fr) clamp(290px, 32vw, 335px);
@@ -661,7 +693,12 @@ kbd {
     gap: 8px;
   }
   .brand {
-    gap: 8px;
+    gap: 6px;
+    margin-right: 0;
+  }
+  .workspace-nav button {
+    padding-inline: 9px;
+    gap: 6px;
   }
   .brand strong {
     font-size: 16px;
@@ -673,19 +710,13 @@ kbd {
     display: none;
   }
 }
-@media (max-width: 850px) {
-  .brand strong,
-  .brand .slash {
+@media (max-width: 966px) {
+  .brand strong {
     display: none;
   }
   .brand img {
     width: 30px;
     height: 30px;
-  }
-  .project {
-    font-size: 15px;
-    font-weight: 580;
-    color: var(--text);
   }
 }
 @media (max-width: 740px) {
@@ -750,7 +781,7 @@ kbd {
 .drawer .library-footer {
   padding-bottom: calc(10px + env(safe-area-inset-bottom));
 }
-@media (max-width: 560px) {
+@media (max-width: 620px) {
   .topbar {
     gap: 6px;
   }
@@ -758,12 +789,16 @@ kbd {
     width: 26px;
     height: 26px;
   }
-  .brand {
-    gap: 6px;
+  .brand > svg,
+  .workspace-nav button > svg {
+    display: none;
   }
-  .project {
-    font-size: 14px;
-    gap: 3px;
+  .workspace-nav {
+    gap: 2px;
+  }
+  .workspace-nav button {
+    height: 33px;
+    font-size: 13px;
   }
   .toolbar .import span {
     display: none;
@@ -793,18 +828,53 @@ kbd {
     gap: 5px;
   }
 }
-@media (max-width: 380px) {
-  .brand img {
+@media (max-width: 705px) {
+  .workspace-nav span span {
     display: none;
+  }
+  .workspace-nav button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 460px) {
+  .toolbar .export span {
+    display: none;
+  }
+  .toolbar .export {
+    width: 34px;
+    padding: 0;
+  }
+}
+@media (max-width: 375px) {
+  .workspace-nav button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .brand img {
+    width: 23px;
+    height: 23px;
   }
 }
 @media (max-width: 345px) {
   .topbar {
     padding-inline: 6px;
   }
-  .project {
-    font-size: 13px;
+  .workspace-nav button {
+    padding-inline: 5px;
+    width: 28px;
+    justify-content: center;
+  }
+  .workspace-nav button > svg {
+    display: block;
+  }
+  .workspace-nav button > span {
+    display: none;
+  }
+  .topbar {
     gap: 2px;
+  }
+  .toolbar {
+    gap: 3px;
   }
   .toolbar .export {
     width: 34px;
@@ -815,6 +885,23 @@ kbd {
   }
 }
 @media (max-width: 310px) {
+  .topbar {
+    padding-inline: 3px;
+  }
+  .topbar > .icon-button {
+    width: 25px;
+  }
+  .toolbar .history .icon-button {
+    width: 24px;
+  }
+  .studio .toolbar .import,
+  .studio .toolbar .export {
+    width: 28px;
+  }
+  .brand img {
+    width: 21px;
+    height: 21px;
+  }
   :root {
     --edge: 10px;
     --side-pad: 14px;

@@ -592,13 +592,12 @@
     padding: 0 8px;
   }
 }
-@media (max-width: 895px) {
-  .server-workspace .brand strong,
-  .server-workspace .brand .slash {
+@media (max-width: 1120px) {
+  .server-workspace .brand strong {
     display: none;
   }
 }
-@media (max-width: 665px) {
+@media (max-width: 920px) {
   .server-badge span,
   .server-badge > svg + span + svg {
     display: none;
@@ -613,73 +612,57 @@
     padding-inline: 9px;
   }
 }
-@media (max-width: 600px) {
-  .server-workspace .brand img {
+@media (max-width: 780px) {
+  .server-workspace .workspace-nav span span {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .server-workspace .workspace-nav button > svg,
+  .server-workspace .brand > svg {
     display: none;
   }
   .toolbar .publish-button b {
     display: none;
   }
 }
-@media (max-width: 480px) {
-  .studio .brand img {
-    display: none;
-  }
-  .studio.server-workspace .project-prefix {
+@media (max-width: 530px) {
+  .toolbar .publish-button span {
     display: none;
   }
   .studio.server-workspace .toolbar :is(.import, .export) {
-    width: 29px;
+    width: 32px;
   }
   .studio.server-workspace .toolbar .history {
     gap: 0;
   }
-  .server-workspace .publish-button.warning span {
-    display: none;
-  }
 }
-@media (max-width: 408px) {
+@media (max-width: 450px) {
   .studio.server-workspace .toolbar .publish-button {
-    padding-inline: 7px;
-    gap: 5px;
+    width: 32px;
+    padding: 0;
   }
   .studio.server-workspace .toolbar .history .icon-button {
     width: 24px;
   }
-}
-@media (max-width: 385px) {
-  .studio .project-prefix {
-    display: none;
+  .studio.server-workspace .toolbar {
+    gap: 3px;
   }
 }
-@media (max-width: 368px) {
-  .studio.server-workspace .toolbar .publish-button span {
-    display: none;
+@media (max-width: 420px) {
+  .server-workspace .workspace-nav button {
+    width: 28px;
+    justify-content: center;
+    padding-inline: 4px;
   }
-  .studio.server-workspace .toolbar .publish-button {
-    width: 34px;
-    padding: 0;
+  .server-workspace .workspace-nav button > svg {
+    display: block;
   }
-}
-@media (max-width: 305px) {
-  .studio .project > svg {
+  .server-workspace .workspace-nav button > span {
     display: none;
   }
 }
 @media (max-width: 360px) {
-  .studio .toolbar .export {
-    width: 33px;
-    padding: 0;
-  }
-  .studio .toolbar .export span {
-    display: none;
-  }
-  .studio.server-workspace .toolbar {
-    gap: 3px;
-  }
-  .studio .toolbar .history .icon-button {
-    width: 23px;
-  }
   .studio .server-badge {
     width: 28px;
     min-height: 30px;
@@ -706,5 +689,16 @@
   }
   .session-card > span:first-child {
     width: 27px;
+  }
+}
+@media (max-width: 310px) {
+  .studio.server-workspace .toolbar :is(.publish-button, .import, .export) {
+    width: 25px;
+  }
+  .server-workspace .workspace-nav button {
+    width: 24px;
+  }
+  .studio.server-workspace .toolbar {
+    gap: 2px;
   }
 }

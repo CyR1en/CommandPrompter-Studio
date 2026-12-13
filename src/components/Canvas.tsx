@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Braces,
   Check,
@@ -23,14 +23,14 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { isPrompt, parseEntry, pretty, rawEntry, reference, type Preset, type Prompt } from "../model";
 import { titleCase, types } from "../templates";
 import { Stage, type Scene, type Settings } from "../preview/Stage";
-import { PreviewSession } from "../preview/Session";
+import { LocalPreview, PreviewSession } from "../preview/Session";
 import { sampleFeedback, type SampleFeedback, type SampleValue } from "../preview/answers";
 import { IconButton, Material, Switch } from "./Controls";
 import { CopyButton } from "./Library";
 
 export const CodeEditor = lazy(() => import("./CodeEditor"));
 export function CodeBox({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div className="loading">Opening JSON…</div>}>{children}</Suspense>;
+  return <Suspense fallback={<div className="loading">Opening editor…</div>}>{children}</Suspense>;
 }
 type Copy = (s: string, note?: string) => void;
 export type CodeDraft = { source: string; text: string };
@@ -203,12 +203,24 @@ export function Canvas({
   sessionKey: string;
   previewLabel?: string;
 }) {
+  const local = useContext(LocalPreview);
+  const preview = useMemo(() => local?.preview(p), [local, p]);
+  const prompt = preview?.prompt ?? p;
+  const referenceTag = local === null ? null : reference(p, local?.delimiters);
+  const resultItem = local?.resultItem ?? "paper";
   const [settings, change] = useState<Settings>({
     scene: "alpine",
     empty: false,
-    resultItem: "paper",
+    resultItem,
     zoom: 100,
   });
+  useEffect(
+    () =>
+      change((previous) =>
+        previous.resultItem === resultItem ? previous : { ...previous, resultItem },
+      ),
+    [resultItem],
+  );
   const [result, feedback] = useState<SampleFeedback>();
   const [expanded, expand] = useState<"test" | "fullscreen" | false>(false);
   const testButton = useRef<HTMLButtonElement>(null);
@@ -226,9 +238,9 @@ export function Canvas({
   useEffect(() => {
     feedback(undefined);
     setError("");
-  }, [p, sessionKey]);
+  }, [p, sessionKey, local]);
   function answer(value: SampleValue) {
-    feedback(sampleFeedback(p, value));
+    feedback(sampleFeedback(prompt, value, preview?.defaults));
   }
   function apply() {
     if (!code) return;
@@ -294,11 +306,11 @@ export function Canvas({
     );
     const preview = (
       <div className={"scene " + (overlay ? "with-overlay" : "with-bar")}>
-        <Stage p={p} settings={settings} reset={reset} answer={answer} showTitle={showTitle}>
+        <Stage p={prompt} settings={settings} reset={reset} answer={answer} showTitle={showTitle}>
           {overlay && !result && !showTitle && (
             <span className={"live glass" + (previewLabel === "Draft" ? " draft" : "")}>
               <i />
-              {previewLabel}
+              {local ? "Local config" : previewLabel}
             </span>
           )}
           {result && !showTitle && (
@@ -430,7 +442,13 @@ export function Canvas({
         </div>
       )}
       {visual ? (
-        <PreviewSession key={sessionKey} preset={p} reset={reset} onEdit={() => feedback(undefined)}>
+        <PreviewSession
+          key={sessionKey}
+          preset={prompt}
+          defaults={preview?.defaults}
+          reset={reset}
+          onEdit={() => feedback(undefined)}
+        >
           {(!code || expanded) && scene()}
         </PreviewSession>
       ) : (
@@ -442,8 +460,14 @@ export function Canvas({
           Preset tag
         </span>
         <div>
-          <code>{reference(p)}</code>
-          <CopyButton label="Copy preset tag" copy={() => copy(reference(p), "Preset tag copied")} />
+          {referenceTag === null ? (
+            "Loading…"
+          ) : (
+            <>
+              <code>{referenceTag}</code>
+              <CopyButton label="Copy preset tag" copy={() => copy(referenceTag, "Preset tag copied")} />
+            </>
+          )}
         </div>
         {visual && (
           <button className="test-button" type="button" ref={testButton} onClick={() => expand("test")}>

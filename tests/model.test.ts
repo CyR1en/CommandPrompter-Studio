@@ -16,7 +16,8 @@ import {
 } from "../src/model";
 import { types, templates, starter, uniqueId } from "../src/templates";
 import { validate } from "../src/validation";
-import { record, workspacePage } from "../src/workspace";
+import { record } from "../src/history";
+import { workspacePage } from "../src/workspace";
 import { sampleFeedback } from "../src/preview/answers";
 import { confirmationSlots, itemSlots, playerSlots } from "../src/preview/sample";
 

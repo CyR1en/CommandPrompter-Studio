@@ -486,3 +486,7 @@
   font-size: 16px;
   text-shadow: 2px 2px #0008;
 }
+
+.mc-enchanted .mc-stack {
+  filter: drop-shadow(0 0 1px #8956ff) hue-rotate(14deg) brightness(1.15);
+}

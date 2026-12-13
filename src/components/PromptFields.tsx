@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { LocalPreview } from "../preview/Session";
 import { Play, Plus, X } from "lucide-react";
 import type { AnvilButton, OfKind, Prompt, NavButton } from "../model";
 import { titleCase, materialKey, navigation } from "../templates";
@@ -380,6 +381,7 @@ export function BehaviorFields({
   play: () => void;
 }) {
   const b = p.behavior ?? {};
+  const validators = useContext(LocalPreview)?.validators;
   function patch(values: Partial<typeof b>) {
     const behavior = { ...b, ...values };
     set({
@@ -431,11 +433,16 @@ export function BehaviorFields({
       />
       <TextField
         label="Validator alias"
+        suggestions={validators}
         mono
         value={b.validator}
         placeholder="Optional"
         change={(v) => patch({ validator: v || undefined })}
-        hint="Uses a validator from your server configuration."
+        hint={
+          validators?.length
+            ? "Suggestions come from your local prompt-config.yml."
+            : "Uses a validator from your server configuration."
+        }
       />
       <TextField
         label="Break condition"

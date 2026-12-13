@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { record, useHistory } from "./history";
 import { z } from "zod";
 import { equal } from "./live/changes";
 import { fileSchema, isPrompt, library, serialize, type Library, type Preset, type Kind } from "./model";
 import { starter, templates, uniqueId } from "./templates";
 
 export type Page = { lib: Library; index: number; entryKeys: number[] };
-type History = { current: Page; past: Page[]; future: Page[]; group?: { field: string; time: number } };
 const storageKey = "cmdp.studio.v1";
 const persisted = z.object({ doc: fileSchema, index: z.int(), id: z.string().optional() });
 
@@ -48,23 +48,11 @@ function initial(): Page {
   }
   return workspacePage(starter());
 }
-export function record(history: History, current: Page, field?: string, now = Date.now()): History {
-  const grouped = field && field === history.group?.field && now - history.group.time < 1000;
-  return {
-    current,
-    past: grouped ? history.past : [...history.past.slice(-79), history.current],
-    future: [],
-    group: field ? { field, time: now } : undefined,
-  };
-}
 
 export function useWorkspace(persist = true) {
-  const [history, update] = useState<History>(() => ({
-    current: persist ? initial() : workspacePage({ entries: [] }),
-    past: [],
-    future: [],
-  }));
-  const { current, past, future } = history;
+  const { current, update, controls } = useHistory(() =>
+    persist ? initial() : workspacePage({ entries: [] }),
+  );
   const { lib, index, entryKeys } = current;
   const active: Preset | undefined = lib.entries[index];
   const [saved, setSaved] = useState(true);
@@ -129,20 +117,6 @@ export function useWorkspace(persist = true) {
     entries.splice(to, 0, ...entries.splice(from, 1));
     replace({ ...lib, entries }, to);
   }
-  function undo() {
-    update((h) =>
-      h.past.length
-        ? { current: h.past.at(-1)!, past: h.past.slice(0, -1), future: [h.current, ...h.future] }
-        : h,
-    );
-  }
-  function redo() {
-    update((h) =>
-      h.future.length
-        ? { current: h.future[0], past: [...h.past, h.current], future: h.future.slice(1) }
-        : h,
-    );
-  }
   return {
     lib,
     index,
@@ -157,10 +131,7 @@ export function useWorkspace(persist = true) {
     remove,
     duplicate,
     reorder,
-    undo,
-    redo,
-    canUndo: !!past.length,
-    canRedo: !!future.length,
+    ...controls,
   };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;

@@ -1,0 +1,109 @@
+# Command PrompterPaper
+# Configuration
+
+# Set the plugin prefix
+Prompt-Prefix: '<gradient:gold:yellow>[Prompter]</gradient> '
+
+# After how many seconds until CommandPrompter cancels a prompt
+# 0 disables the timeout; a dialog prompt still ends after 12 hours, when its buttons
+# expire
+Prompt-Timeout: 300
+
+# Word that cancels command prompting.
+Cancel-Keyword: cancel
+
+# Maximum allowed character length for prompt answers.
+Max-Answer-Length: 256
+
+# Enable permission check before a player can use the prompting feature
+# Checking for promptpaper.use
+Enable-Permission: true
+
+# Enable debug mode for CommandPrompter.
+Debug-Mode: false
+
+# Enable fancy ANSI colored console output.
+Fancy-Logger: true
+
+# Should CommandPrompter send the completed command to the player after it runs?
+# Commands containing a sensitive prompt always skip this message.
+Show-Complete-Command: true
+
+# Should CommandPrompter send a prompt cancellation message to the player.
+Show-Prompt-Cancelled: true
+
+# DEPRECATED: Use Syntax.Prompt instead.
+# This will determine if a part of a command is a prompt.
+# ONLY CHANGE THE FIRST AND LAST. The opening and closing delimiters
+# must each be a single character (e.g. [.*?]) and must not overlap
+# Syntax.Template.Open/Close, which default to { and }.
+# Changes take effect on /commandprompter reload.
+Argument-Regex: <.*?>
+
+# Syntax Configuration
+Syntax:
+  # Prompt tag delimiter configuration
+  Prompt:
+    # Opening delimiter for prompt tags in commands.
+    Open: <
+    # Closing delimiter for prompt tags in commands.
+    Close: '>'
+  # Template placeholder syntax configuration
+  Template:
+    # Opening delimiter for template placeholders.
+    Open: '{'
+    # Closing delimiter for template placeholders.
+    Close: '}'
+    # Separator between reference key and transformer specification.
+    Transform-Separator: ':'
+    # Escape character for template syntax.
+    Escape: \
+
+# When the prompt delimiters are angle brackets (< >), MiniMessage
+# formatting tags (e.g. <red>, </red>, <gradient:gold:yellow>) use the same
+# syntax. When enabled, CommandPrompter detects and ignores MiniMessage tags
+# so they are not treated as prompts.
+Ignore-MiniMessage: true
+
+# What commands should CommandPrompter ignore
+# Do not include the /
+Ignored-Commands:
+- sampleCommand
+- sampleCommand2
+
+# What commands should CommandPrompter allow while a player is completing a prompt.
+# Do not include the /
+Allowed-Commands-In-Prompt:
+- sampleCommand
+- sampleCommand2
+
+# Enable command tab complete for CommandPrompter
+Command-Tab-Complete: true
+
+# Permission Attachment Config
+Permission-Attachment:
+  # Deprecated and ignored. Temporary permission attachments are always
+  # removed immediately after the delegated command returns.
+  ticks: 0
+  # Permissions to temporarily attach to the player.
+  Permissions:
+    # Usage - /playerdelegate <player> GAMEMODE <command>
+    GAMEMODE:
+    - bukkit.command.gamemode
+    - essentials.gamemode.survival
+    - essentials.gamemode.creative
+
+# Language locale for plugin messages (e.g. en_US, es_ES).
+# Bundled locales are loaded from the plugin JAR.
+# Custom overrides go in plugins/CommandPrompterPaper/locales/
+Locale: en_US
+
+# Opt in to substituting Anvil UI prompts (including PlayerUI search) with a native
+# Bedrock CustomForm for Bedrock players when Geyser or Floodgate is available.
+# Falls back to the standard Bedrock anvil (or chat) when disabled or unavailable.
+# Changes take effect on /commandprompter reload.
+Geyser-Anvil-Forms: false
+
+# Seconds remaining when a player receives a warning, for example [30, 10, 5].
+# An empty list disables warnings. Values at or above the prompt timeout are skipped.
+Prompt-Timeout-Warnings: []

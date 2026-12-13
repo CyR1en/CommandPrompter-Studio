@@ -1,10 +1,10 @@
-# Preset Studio guide
+# CommandPrompter Studio guide
 
-[Open Preset Studio](https://cmdp.cyr1en.dev) to build a `presets.json` library for CommandPrompter 3.4.0.
+[Open Studio](https://cmdp.cyr1en.dev) to build a `presets.json` library or [edit the two YAML files](#edit-configuration) for CommandPrompter 3.4.0.
 
 ## Make a preset
 
-1. **Import** your existing `presets.json` or choose **Preset Studio → New blank library**. The first visit includes editable examples of each prompt.
+1. Choose **Presets**. **Import** your existing `presets.json` or open the CommandPrompter menu and choose **New blank library**. The first visit includes editable examples of each prompt.
 2. Use **New** to create an anvil, chat, sign, dialog, player picker, item picker or confirmation. The Actions tab creates a post-command, approval gate or conditional post-command.
 3. Edit labels, item materials and layout under **General**. The palette formats selected text using MiniMessage. Use **Behavior** for validation, timeouts, flags, break conditions and an optional title.
 4. Try the interactive preview. Type in an anvil, hover a slot, submit the form or click **Test prompt** to fill the screen. Use the scene menu to select a sample world, use a screenshot or adjust the sample inventory.
@@ -13,7 +13,29 @@
 
 For a manual install, back up `plugins/CommandPrompterPaper/presets.json`, put the checked file in its place and run `/cmdp reload` with the reload permission. Reloading ends active prompt sessions. Review commands and their execution identity before bringing a library from another source onto your server.
 
+## Edit configuration
+
+Choose **Configuration** (**Config** on small screens). Each file starts with the plugin's first-run settings. If you have an existing server, import its files first to keep your customizations.
+
+| File | What you can edit |
+| --- | --- |
+| `config.yml` | Prefix, language, timeout warnings, command lists, permissions, prompt delimiters, logging and Bedrock support |
+| `prompt-config.yml` | Prompt screens, player search, item models, input validators and custom screen mappings |
+
+1. Choose **Import**. Drop one or both YAML files, browse for them, or paste one file. Studio recognizes the settings and shows which local files it will replace. Review them before confirming.
+2. Select a section or press **/** to search by label, YAML path, permission or validator alias. Press **Enter** to open the first match. On phones, tap the section name to browse. In a list, press **Enter** to add a value or paste comma-separated values.
+3. Try the preview as you edit. For example, select **Sign**, change the wood and answer position, then enter a sample answer. The file overview links to custom settings and issues. Use a setting's reset button to return to the plugin default.
+4. **YAML** opens the full file near your current section. Choose **Apply YAML** or **Discard edits** before switching files. If Studio finds a syntax error, it moves the cursor to the reported line. Each file has its own undo history, including imports and **Restore file defaults**. Restoring a file replaces all of its contents, including extra keys and comments.
+5. Choose **Export** or press **Ctrl/⌘ + S**. Select one file to copy or download, or choose **Both files** to download a ZIP. A failed check links to the setting to fix. You can still export the other file if it passes.
+6. Back up your server files. Put the downloaded YAML file or the two extracted files in `plugins/CommandPrompterPaper/`. Run `/cmdp reload` when it is safe to end active prompts. Review permissions and validator expressions before installing a file from another source.
+
+Studio accepts one UTF-8 YAML document per file, up to 1 MiB. Expand anchors, aliases, merge keys and explicit tags before importing. Unchanged files keep their original text. Visual edits preserve additional keys and comments on retained settings, though structural edits can reformat YAML. Missing individual settings display plugin defaults. Removed permission groups and validator entries stay removed.
+
+Studio checks common problems such as conflicting delimiters, invalid slot assignments and duplicate validator aliases. It never executes validator expressions. Test Java regexes, expressions, resource packs and server-specific behavior on your server.
+
 ## Edit a server
+
+Pairing and **Publish** work with `presets.json` only. You can open **Configuration** while paired and return to your server draft. Studio never sends local YAML files to the server.
 
 Use a CommandPrompterPaper build that includes [Studio support](https://github.com/CyR1en/CommandPrompter/pull/135). To build from the plugin repository with JDK 25, run `./gradlew :prompt-paper:shadowJar` on a revision that includes this change. With the server stopped, replace the existing plugin with the JAR from `prompt-paper/build/libs/` and restart.
 
@@ -31,13 +53,15 @@ If you lose the connection, leave the tab open. Use **Reconnect** with a fresh l
 
 ### Local data
 
-The local library and selected entry are saved to local storage for this browser and origin. Clearing site data removes the local copy. The separate server draft, undo history, pending JSON edits, sample answers and custom screenshot live only in this tab. Export a file to keep a copy. Pairing needs no account, RCON password or plugin credential. Studio sends the proposed preset file to the paired plugin when you publish. Preview screenshots and sample inputs stay on your device. See the [connection design](LIVE.md) for trust assumptions and protocol details.
+Studio saves your local library, selected entry and each edited YAML file in the current browser for this site. Clearing site data removes those copies. The separate server draft, undo history, pending JSON or YAML edits, sample answers and custom screenshot live only in this tab. Export a file to keep a copy. Pairing needs no account, RCON password or plugin credential. Studio sends the proposed preset file to the paired plugin when you publish. Preview screenshots and sample inputs stay on your device. See the [connection design](LIVE.md) for trust assumptions and protocol details.
 
 The editor accepts a full preset file or an individual prompt, highlights invalid entries and checks duplicate fields and IDs, item and slot settings, many field limits, a maximum of 256 definitions per category and the 1 MiB file limit. Unknown properties are reported so they cannot silently disappear from an export. The plugin remains the authority on server-specific conditions, action templates, validators, resource packs, catalogs and permissions.
 
 ### Preview target
 
-The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics, inventory geometry and the default English plugin settings. Even while paired, it simulates client controls with sample players, equipment, catalog entries and command inputs. Your GUI scale, display, server configuration, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
+In **Presets**, the **Local config** indicator means the preview uses settings from local YAML files that passed checks. These include chat prefixes, cancellation, answer length, sign wood, the anvil result item, player layout and confirmation controls. Preset overrides take priority. Copied preset tags follow local prompt delimiters. These settings never change the exported preset data. Paired previews use built-in defaults because the server only shares presets.
+
+The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics and inventory geometry. It simulates client controls with sample players, equipment, catalog entries and command inputs. GUI scale, display, server settings, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
 
 ## Run locally with Docker
 
@@ -67,10 +91,11 @@ npm run test:e2e
 
 Playwright tests the local production build by default. Set `STUDIO_URL=https://cmdp.cyr1en.dev` to run against the deployed app instead. The tests use isolated browser contexts. They exercise the previews, responsive layouts, editing, invalid drafts, import, undo and real downloads.
 
-For an optional integration check with a compiled CommandPrompter 3.4.0 checkout and its Gradle cache, run the following after Playwright. It uses the plugin's file-based `PresetRegistry` constructor without starting a Paper server.
+For an optional integration check with a compiled CommandPrompter 3.4.0 checkout and its Gradle cache, run the following after Playwright. It loads presets through the plugin's `PresetRegistry` and temporary copies of both YAML files through `RecordConfigLoader` without starting Paper.
 
 ```sh
-scripts/verify-plugin.sh ../CommandPrompter fixtures/presets.json test-results/studio-*/*.json
+scripts/verify-plugin.sh ../CommandPrompter fixtures/presets.json fixtures/config.yml fixtures/prompt-config.yml \
+  test-results/studio-*/*.json test-results/config-*/*.yml
 ```
 
 To test the complete pairing and publishing flow, use JDK 25, the Docker stack, a local plugin build and the verified server cache from the plugin's `paperSmoke` task. Only run this test if you have accepted the [Minecraft EULA](https://aka.ms/MinecraftEULA) and are authorized to run an isolated server here. It boots a temporary loopback-only server and removes its world on exit. The default is Paper 26.2 build 92. Set `STUDIO_PAPER_VERSION=26.1.2` or `STUDIO_PAPER_VERSION=26.3` to test the other pinned builds, one at a time.

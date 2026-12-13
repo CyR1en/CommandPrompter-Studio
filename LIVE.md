@@ -2,6 +2,8 @@
 
 [Pairing instructions](GUIDE.md#edit-a-server) · [CommandPrompter](https://github.com/CyR1en/CommandPrompter)
 
+Pairing exchanges preset libraries only. The [configuration editor](GUIDE.md#edit-configuration) stores `config.yml` and `prompt-config.yml` locally. Neither file is part of a connection, draft or publish request.
+
 ## What to trust
 
 Use a browser and Studio host you trust. The host serves the JavaScript that handles the plaintext file. A compromised host, browser extension, plugin with console authority or server administrator could change presets. A prompt alone can change how a privileged command validates input. Approve only your own tab.

@@ -2,7 +2,7 @@
   <img src="./public/mark.svg" width="72" alt="">
 </p>
 
-<h1 align="center">CommandPrompter Preset Studio</h1>
+<h1 align="center">CommandPrompter Studio</h1>
 
 <p align="center">
   <a href="https://cmdp.cyr1en.dev"><img alt="Open Studio" src="https://img.shields.io/badge/Open_Studio-79edb4?style=for-the-badge"></a>
@@ -10,15 +10,16 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-91d7e3?style=for-the-badge&amp;labelColor=363a4f"></a>
 </p>
 
-[Preset Studio](https://cmdp.cyr1en.dev) is a visual editor for [CommandPrompter](https://github.com/CyR1en/CommandPrompter). Build and test Minecraft prompts, then export `presets.json` or publish directly to your server.
+[CommandPrompter Studio](https://cmdp.cyr1en.dev) is a visual editor for [CommandPrompter](https://github.com/CyR1en/CommandPrompter). Build Minecraft prompts in **Presets** and tune `config.yml` and `prompt-config.yml` in **Configuration**.
 
 ## Features
 
 - **Live preview** — Try all seven prompt types, from chat and signs to anvils and dialogs.
 - **Visual editing** — Pick items, format text and configure what happens after a player answers.
-- **Import and export** — Edit an existing library, check for errors and download one preset or the entire file.
-- **Server editing** — Run `cmdp studio` in your server console, approve the browser and review changes before publishing. See the [pairing guide](./GUIDE.md#edit-a-server).
-- **Local saves** — Keep your browser library separate from your server draft.
+- **[Configuration](./GUIDE.md#edit-configuration)** — Search both files, change settings visually or edit YAML. Review changes and download either file or a ZIP with both.
+- **Preset libraries** — Import `presets.json`, check for errors and download one preset or the entire library.
+- **Server editing** — [Pair your browser](./GUIDE.md#edit-a-server) to publish presets. Configuration files stay local until you install the downloads on your server.
+- **Local saves** — Each configuration file and your local preset library have independent saves and undo histories.
 
 ## Building
 
@@ -34,4 +35,4 @@ Open [localhost on port 8080](http://127.0.0.1:8080). See the [guide](./GUIDE.md
 
 ## License
 
-Preset Studio is licensed under the [MIT license](./LICENSE). See [asset credits](./ASSETS.md) for third-party resources.
+CommandPrompter Studio is licensed under the [MIT license](./LICENSE). See [asset credits](./ASSETS.md) for third-party resources.

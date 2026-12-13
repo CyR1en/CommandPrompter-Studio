@@ -435,13 +435,13 @@ export function Confirm({
   );
 }
 
-export function Shortcuts({ close, server }: Basic & { server?: boolean }) {
+export function Shortcuts({ close, server, config }: Basic & { server?: boolean; config?: boolean }) {
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   const rows = [
-    ["Search presets", "/"],
-    ["New preset", "N"],
-    ["Import presets", mod, "O"],
-    [server ? "Review server changes" : "Export presets", mod, "S"],
+    [config ? "Search settings" : "Search presets", "/"],
+    ...(config ? [] : [["New preset", "N"]]),
+    [config ? "Import configuration" : "Import presets", mod, "O"],
+    [config ? "Export configuration" : server ? "Review server changes" : "Export presets", mod, "S"],
     ["Undo", mod, "Z"],
     ["Redo", mod, "Shift", "Z"],
     ["Keyboard shortcuts", "?"],

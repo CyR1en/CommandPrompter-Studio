@@ -176,12 +176,14 @@ export function Choice({
 }
 export function Switch({
   label,
+  ariaLabel,
   on,
   change,
   description,
   disabled = false,
 }: {
   label: string;
+  ariaLabel?: string;
   on: boolean;
   change: (v: boolean) => void;
   description?: ReactNode;
@@ -192,7 +194,7 @@ export function Switch({
       type="button"
       className="toggle-row"
       role="switch"
-      aria-label={label}
+      aria-label={ariaLabel ?? label}
       aria-checked={on}
       disabled={disabled}
       onClick={() => change(!on)}
@@ -321,6 +323,7 @@ type TextProps = {
   autoFocus?: boolean;
   maxLength?: number;
   hideLabel?: boolean;
+  suggestions?: string[];
 };
 export function TextField({
   label,
@@ -336,6 +339,7 @@ export function TextField({
   autoFocus,
   maxLength,
   hideLabel,
+  suggestions,
 }: TextProps) {
   const id = useId();
   const ref = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
@@ -366,8 +370,21 @@ export function TextField({
           "field" + (mono ? " mono" : "") + (error ? " invalid" : "") + (multiline ? " multiline" : "")
         }
       >
-        {multiline ? <textarea {...props} rows={3} /> : <input {...props} />}
-        {format && <Formatter input={ref} value={value ?? ""} change={change} label={label} />}
+        {multiline ? (
+          <textarea {...props} rows={3} />
+        ) : (
+          <input {...props} list={suggestions?.length ? id + "-options" : undefined} />
+        )}
+        {!!suggestions?.length && (
+          <datalist id={id + "-options"}>
+            {suggestions.map((value) => (
+              <option key={value} value={value} />
+            ))}
+          </datalist>
+        )}
+        {format && (
+          <Formatter input={ref} value={value ?? ""} change={change} label={ariaLabel ?? label} />
+        )}
       </div>
       {(hint || error) && <small className={error ? "field-error" : "hint"}>{error || hint}</small>}
     </div>
@@ -447,10 +464,12 @@ export function Material({
   value,
   change,
   label = "Material",
+  ariaLabel,
 }: {
   value: string;
   change: (name: string) => void;
   label?: string;
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -471,7 +490,7 @@ export function Material({
           setLimit(72);
         }}
       >
-        <Popover.Trigger type="button" className="field choice" aria-label={label}>
+        <Popover.Trigger type="button" className="field choice" aria-label={ariaLabel ?? label}>
           <span>
             <Item name={value} />
             {titleCase(materialKey(value))}

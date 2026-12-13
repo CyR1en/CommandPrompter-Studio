@@ -62,7 +62,7 @@ rollback() {
 trap rollback ERR
 install -m 0644 "$work/release.yml" "$compose"
 docker compose -f "$compose" up -d --wait --wait-timeout 90
-docker exec caddy wget -qO- http://cmdp-studio:8080/ | grep 'Preset Studio' >/dev/null
+docker exec caddy wget -qO- http://cmdp-studio:8080/ | grep '<title>CommandPrompter Studio</title>' >/dev/null
 docker exec caddy wget -qO- http://cmdp-studio:8080/live/health >/dev/null
 if ! cmp -s deploy/cmdp.caddy "$site"; then
   install_site deploy/cmdp.caddy

@@ -70,7 +70,10 @@ const textures = {
     "heart/container",
     "heart/full",
   ],
-  "entity/signs/": ["oak"],
+  "entity/signs/": Object.keys(resources).flatMap((name) => {
+    const wood = name.match(/^assets\/minecraft\/textures\/entity\/signs\/([a-z_]+)\.png$/)?.[1];
+    return wood ? [wood] : [];
+  }),
 };
 for (const [dir, names] of Object.entries(textures)) {
   for (const name of names) {
