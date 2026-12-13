@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -20,6 +20,7 @@ import { isPrompt, reference } from "../model";
 import { titleCase, types } from "../templates";
 import type { Workspace } from "../workspace";
 import { Item } from "../preview/Item";
+import { LocalPreview } from "../preview/Session";
 import type { Problem } from "../validation";
 import { IconButton } from "./Controls";
 
@@ -31,6 +32,7 @@ type Actions = {
   picked: () => void;
 };
 export function EntryMenu({ ws, index, remove, copy, picked }: Actions) {
+  const local = useContext(LocalPreview);
   const p = ws.lib.entries[index];
   const group = ws.lib.entries.map((v, i) => ({ v, i })).filter(({ v }) => isPrompt(v) === isPrompt(p));
   const position = group.findIndex((v) => v.i === index);
@@ -41,7 +43,10 @@ export function EntryMenu({ ws, index, remove, copy, picked }: Actions) {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="popup menu" align="end" sideOffset={5} collisionPadding={10}>
-          <Menu.Item className="menu-item" onSelect={() => copy(reference(p), "Preset tag copied")}>
+          <Menu.Item
+            className="menu-item"
+            onSelect={() => copy(reference(p, local?.delimiters), "Preset tag copied")}
+          >
             <Copy />
             Copy tag
           </Menu.Item>

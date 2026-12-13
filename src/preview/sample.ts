@@ -34,28 +34,66 @@ export type SlotData = {
   label?: string;
   lore?: string;
   damage?: number;
+  hideTooltip?: boolean;
+  enchanted?: boolean;
   choice?: string;
   action?: "cancel" | "prev" | "next" | "search" | "confirm";
 };
 export type Slots = Partial<Record<number, SlotData>>;
+export type PlayerLayout = {
+  rows: number;
+  controls: Slots;
+  nameFormat: string;
+  sorted: boolean;
+  emptyMessage: string;
+  search: OfKind<"anvil">;
+  result: string;
+};
+export type PreviewDefaults = {
+  prefix?: string;
+  cancelKeyword?: string;
+  maxAnswerLength?: number;
+  sign?: { wood: string; position: string };
+  players?: PlayerLayout;
+  confirmation?: Slots;
+  anvil?: { input: Partial<SlotData>; cancel: Partial<SlotData>; result: Partial<SlotData> };
+};
 export const filler: SlotData = { name: "gray_stained_glass_pane", label: "" };
 const cancel: SlotData = { name: "barrier", label: "<red>Cancel", action: "cancel" };
 export const catalogs = new Map<string, string[]>(Object.entries(catalog));
 
-export function playerSlots(p: OfKind<"player_ui">, page: number, filter: string) {
+export function playerSlots(
+  p: OfKind<"player_ui">,
+  page: number,
+  filter: string,
+  layout?: PlayerLayout,
+) {
   const slots: Slots = {};
   const targets = players.filter((n) => n.toLowerCase().includes(filter.toLowerCase()));
-  targets
-    .slice(page * 45, page * 45 + 45)
-    .forEach(
-      (name, i) =>
-        (slots[i] = { name: "head_" + name.toLowerCase(), label: "<gold>" + name, choice: name }),
-    );
-  slots[53] = { name: "name_tag", label: "&6Search ⌕", action: "search" };
+  const limit = ((layout?.rows ?? 6) - 1) * 9;
+  if (layout?.sorted) targets.sort();
+  if (!targets.length && layout)
+    slots[Math.floor(limit / 2)] = { name: "gray_dye", label: layout.emptyMessage };
+  targets.slice(page * limit, page * limit + limit).forEach(
+    (name, i) =>
+      (slots[i] = {
+        name: "head_" + name.toLowerCase(),
+        label: layout ? layout.nameFormat.replaceAll("%s", name) : "<gold>" + name,
+        choice: name,
+      }),
+  );
+  if (layout) {
+    for (const [key, item] of Object.entries(layout.controls)) {
+      if (item?.action === "prev" && p.previous_button !== undefined) continue;
+      if (item?.action === "next" && p.next_button !== undefined) continue;
+      if (item?.action === "cancel" && p.cancel_button !== undefined) continue;
+      slots[Number(key)] = item;
+    }
+  } else slots[53] = { name: "name_tag", label: "&6Search ⌕", action: "search" };
   for (const key of ["previous_button", "next_button", "cancel_button"] as const) {
     const b = navigation[key];
-    if (p[key] === undefined)
-      slots[45 + b.slot] = {
+    if (!layout && p[key] === undefined)
+      slots[limit + b.slot] = {
         name: b.button_icon,
         label: b.button_text,
         action: key === "cancel_button" ? "cancel" : key === "previous_button" ? "prev" : "next",
@@ -64,7 +102,7 @@ export function playerSlots(p: OfKind<"player_ui">, page: number, filter: string
   for (const key of ["previous_button", "next_button", "cancel_button"] as const) {
     const b = p[key];
     if (b?.show)
-      slots[45 + b.slot] = {
+      slots[limit + b.slot] = {
         name: b.button_icon,
         label: b.button_text,
         lore: b.button_hover_text,

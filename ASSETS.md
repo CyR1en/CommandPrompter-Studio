@@ -8,7 +8,7 @@ The build reads the [Java Edition client](https://piston-data.mojang.com/v1/obje
 
 Minecraft and its game resources belong to Mojang and Microsoft. This is an independent editor for CommandPrompter. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. The repository license applies to the Studio source. It does not grant rights to third-party artwork. The local interface fonts are Geist and Geist Mono, distributed by Fontsource under the SIL Open Font License.
 
-The three files in `fixtures/` come from the [CommandPrompter source](https://github.com/CyR1en/CommandPrompter/tree/4253a44/prompt-paper/src/main/resources) at version 3.4.0, under the MIT license included here.
+The preset examples, schema and item catalogs in `fixtures/` come from the [CommandPrompter resources](https://github.com/CyR1en/CommandPrompter/tree/4253a44/prompt-paper/src/main/resources) at version 3.4.0, under the MIT license included here. The two YAML configuration fixtures use the same version's [configuration records and first-run examples](https://github.com/CyR1en/CommandPrompter/tree/00e17e6/prompt-paper/src/main/java/dev/cyr1en/promptpaper/config).
 
 ## Background plates
 

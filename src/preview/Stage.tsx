@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import type { PreviewDefaults } from "./sample";
 import type { Preset } from "../model";
 import type { Answer } from "./Inventory";
 import { Chat, Sign } from "./ChatSign";
@@ -17,6 +18,7 @@ function content(
   answer: Answer,
   empty: boolean,
   resultItem: string,
+  defaults: PreviewDefaults,
 ): { view: ReactNode; w: number; h: number; fill?: "chat" | "dialog" } {
   switch (p.type) {
     case "anvil":
@@ -39,10 +41,18 @@ function content(
           h: 180,
           fill: "chat",
         };
-      return { view: <Chest p={p} empty={empty} answer={answer} />, w: 176, h: 114 + 18 * chestRows(p) };
+      return {
+        view: <Chest p={p} empty={empty} answer={answer} />,
+        w: 176,
+        h: 114 + 18 * chestRows(p, defaults),
+      };
     case "item":
     case "player_ui":
-      return { view: <Chest p={p} empty={empty} answer={answer} />, w: 176, h: 114 + 18 * chestRows(p) };
+      return {
+        view: <Chest p={p} empty={empty} answer={answer} />,
+        w: 176,
+        h: 114 + 18 * chestRows(p, defaults),
+      };
     case "chat":
     case "approval_gate":
       return {
@@ -93,8 +103,8 @@ export function Stage({
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  const { sample } = usePreviewSession();
-  const { view, w, h: height, fill } = content(p, answer, settings.empty, settings.resultItem);
+  const { sample, defaults } = usePreviewSession();
+  const { view, w, h: height, fill } = content(p, answer, settings.empty, settings.resultItem, defaults);
   const h = sample.search ? anvilHeight : height;
   const { zoom, scene, custom } = settings;
   const title = showTitle && isPrompt(p) && p.title_display;

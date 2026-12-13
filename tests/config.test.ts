@@ -1,0 +1,250 @@
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { isMap, parse } from "yaml";
+import {
+  editYaml,
+  readYaml,
+  sectionLine,
+  type Path,
+  type Value,
+  type YamlFile,
+} from "../src/config/document";
+import { fieldsFor, filenames, sections } from "../src/config/fields";
+import { inspectConfig, promptTokens } from "../src/config/validation";
+import { localSettings } from "../src/config/previewData";
+import { templates } from "../src/templates";
+import { reference } from "../src/model";
+import { playerSlots } from "../src/preview/sample";
+
+function load(source: string) {
+  return readYaml(readFileSync(new URL("../fixtures/" + source, import.meta.url), "utf8"));
+}
+const defaults = { "config.yml": load("config.yml"), "prompt-config.yml": load("prompt-config.yml") };
+const core = defaults["config.yml"],
+  prompts = defaults["prompt-config.yml"];
+const inspect = (file: YamlFile) => inspectConfig(file, defaults[file.file]);
+const set = (file: YamlFile, path: Path, value: Value | Value[]) =>
+  editYaml(file, { kind: "set", path, value });
+
+test("all generated settings are editable and the plugin defaults pass validation", () => {
+  for (const file of filenames) {
+    const config = defaults[file];
+    assert.equal(config.file, file);
+    assert.deepEqual(inspect(config).issues, []);
+    assert.equal(inspect(config).custom.size, 0);
+    const fields = fieldsFor(file).map(({ field }) => field.path);
+    assert.equal(new Set(fields).size, fields.length);
+    const unclaimed = new Set(fields);
+    function walk(node: unknown, path = "") {
+      if (unclaimed.delete(path)) return;
+      assert.ok(isMap(node), "Unmapped value " + path);
+      for (const { key, value } of node.items) walk(value, path ? path + "." + key : String(key));
+    }
+    walk(config.doc.contents);
+    assert.deepEqual([...unclaimed], file === "config.yml" ? [] : ["screen-mappings"]);
+  }
+});
+
+test("visual changes preserve comments, extension keys, numeric spellings and string types", () => {
+  const original = readYaml(
+    "# keep me\nPrompt-Timeout: 45 # timeout\nCancel-Keyword: 007\nThird-Party:\n  off: 007\n  words: ['on', no]\n",
+  );
+  const changed = set(original, "Prompt-Timeout", 12);
+  assert.match(changed.source, /# keep me\nPrompt-Timeout: 12 # timeout/);
+  assert.match(changed.source, /off: 007/);
+  assert.equal(inspect(changed).get("Cancel-Keyword"), "007");
+  assert.equal(inspect(changed).get("Prompt-Prefix"), inspect(core).get("Prompt-Prefix"));
+  assert.equal(changed.doc.has("Prompt-Prefix"), false);
+  assert.deepEqual(inspect(changed).values("Permission-Attachment.Permissions"), []);
+  assert.equal(changed.doc.has("Permission-Attachment"), false);
+  const typed = set(
+    set(set(changed, "Cancel-Keyword", "no"), "Enable-Permission", true),
+    "Prompt-Timeout-Warnings",
+    [10, 5],
+  );
+  const values = parse(typed.source, { version: "1.1", stringKeys: true });
+  assert.equal(values["Cancel-Keyword"], "no");
+  assert.equal(values["Enable-Permission"], true);
+  assert.deepEqual(values["Prompt-Timeout-Warnings"], [10, 5]);
+  assert.deepEqual(values["Third-Party"].words, ["on", false]);
+  assert.equal(original.doc.get("Prompt-Timeout"), "45");
+  assert.deepEqual(inspect(typed).issues, []);
+});
+
+test("adding, renaming and deleting dynamic keys works with dots and reserved JS property names", () => {
+  const path = ["Input-Validation", "allow.me"];
+  const withRule = editYaml(prompts, {
+    kind: "set",
+    path,
+    value: { Alias: "allow", Regex: "^[a-z]+$", "Online-Player": false },
+  });
+  const renamed = editYaml(withRule, { kind: "rename", path, name: "__proto__" });
+  assert.equal(inspect(renamed).get(["Input-Validation", "__proto__", "Alias"]), "allow");
+  assert.equal(renamed.doc.hasIn(path), false);
+  assert.deepEqual(inspect(renamed).issues, []);
+  const removed = editYaml(renamed, { kind: "remove", path: ["Input-Validation", "__proto__"] });
+  assert.equal(inspect(removed).custom.size, 0);
+  const permissions = set(
+    core,
+    ["Permission-Attachment", "Permissions", "build.mod"],
+    ["world.build", "cmd.fly"],
+  );
+  assert.deepEqual(inspect(permissions).values(["Permission-Attachment", "Permissions", "build.mod"]), [
+    "world.build",
+    "cmd.fly",
+  ]);
+  const missing = readYaml("TextPrompt: {Clickable-Cancel: false}\n");
+  const mapped = set(missing, ["screen-mappings", "who"], "PLAYER");
+  assert.equal(inspect(mapped).get(["screen-mappings", "who"]), "PLAYER");
+  assert.equal(mapped.doc.has("Input-Validation"), false);
+});
+
+test("imports reject the wrong file, ambiguous YAML and invalid section shapes", () => {
+  assert.throws(() => readYaml(core.source, "prompt-config.yml"), /belong in config.yml/);
+  for (const source of [
+    "other: 1",
+    "- a",
+    "Prompt-Prefix: ab\n---\nPrompt-Prefix: cd",
+    "PlayerUI: invalid",
+    "PlayerUI: {Size: [5]}",
+    "Prompt-Timeout: 50\nSignUI: {}",
+    "Ignored-Commands: hello",
+    "Prompt-Timeout-Warnings: [[1]]",
+    "Input-Validation: {item: [one]}",
+    "screen-mappings: {one: {key: value}}",
+    "SignUI: {a: &test hi, b: *test}",
+    "Locale: !unsafe no",
+    "Prompt-Prefix: [",
+    "Locale: " + "字".repeat(350000),
+  ])
+    assert.throws(() => readYaml(source));
+  assert.throws(() => readYaml("Debug-Mode: true\nDebug-Mode: false"), /Line 2/);
+});
+
+test("checks follow plugin bounds, legacy delimiters, repeated keys and layout conflicts", () => {
+  for (const [path, value] of [
+    ["Prompt-Timeout", 3601],
+    ["Max-Answer-Length", 0],
+    ["Enable-Permission", "yes"],
+    ["Prompt-Timeout-Warnings", ["5"]],
+    ["Prompt-Timeout-Warnings", [0]],
+    ["Syntax.Prompt.Open", "< "],
+    ["Syntax.Template.Open", "<+"],
+  ] satisfies [string, Value | Value[]][])
+    assert.ok(
+      inspect(set(core, path, value)).issues.some((i) => i.path === path),
+      path,
+    );
+  const old = inspect(set(core, "Argument-Regex", "[.*?]"));
+  assert.deepEqual(promptTokens(old.get), ["[", "]"]);
+  assert.ok(inspect(set(core, "Argument-Regex", "{.*?}")).issues.length > 0);
+  for (const [path, value] of [
+    ["DialogUI.Defaults.Number.Step", 0],
+    ["DialogUI.Defaults.Number.Max", -4],
+    ["DialogUI.Defaults.Text.Width", 1025],
+    ["SignUI.Material", "APPLE"],
+    ["PlayerUI.Size", 9],
+    ["PlayerUI.Next.Column", 3],
+    ["ConfirmationUI.GUI.Info-Item.Slot", 11],
+    ["AnvilGUI.Item.Item-Model", "Bad Model"],
+    ["Input-Validation.Alpha-Sample.Alias", "is"],
+    ["Input-Validation.Alpha-Sample.Regex", "("],
+    ["screen-mappings.D", "SIGN"],
+    ["screen-mappings.custom", "UNKNOWN"],
+  ] satisfies [string, Value][])
+    assert.ok(inspect(set(prompts, path, value)).issues.length > 0, path);
+  assert.deepEqual(inspect(set(prompts, "SignUI.Material", "minecraft:cherry_sign")).issues, []);
+  assert.deepEqual(inspect(set(prompts, "DialogUI.Defaults.Number.Step", 0.25)).issues, []);
+  assert.deepEqual(inspect(set(prompts, "Input-Validation.Integer-Sample.Regex", "(?i)abc")).issues, []);
+});
+
+test("resetting a section restores only its own defaults", () => {
+  const custom = set(set(prompts, "PlayerUI.Size", 27), "DialogUI.Title", "A new title");
+  const reset = editYaml(custom, { kind: "reset", path: "PlayerUI.Size", defaults: prompts });
+  assert.deepEqual([...inspect(reset).custom], ["DialogUI.Title"]);
+  assert.equal(inspect(reset).get("PlayerUI.Size"), "54");
+  assert.equal(inspect(custom).get("PlayerUI.Size"), "27");
+});
+
+test("editing a value keeps unrelated bytes intact and list changes retain item comments", () => {
+  const source =
+    "# config\r\nPrompt-Timeout:   45  # timeout\r\nIgnored-Commands:\r\n- test # my note\r\n- hello\r\n";
+  const updated = set(readYaml(source), "Prompt-Timeout", 123);
+  assert.equal(updated.source, source.replace("45", "123"));
+  const added = editYaml(updated, { kind: "append", path: "Ignored-Commands", values: ["on", "no"] });
+  const removed = editYaml(added, { kind: "remove", path: ["Ignored-Commands", 1] });
+  assert.match(removed.source, /test # my note/);
+  assert.deepEqual(parse(removed.source, { version: "1.1" })["Ignored-Commands"], ["test", "on", "no"]);
+  const anvil = sections.find((s) => s.id === "anvil")!;
+  assert.equal(sectionLine(removed, anvil), undefined);
+  assert.equal(sectionLine(readYaml("# test\r\nAnvilGUI:\r\n  'Custom-Title': Hello\r\n"), anvil), 3);
+});
+
+test("quoting supports apostrophes, multiline messages and nested flow values", () => {
+  const original = readYaml("AnvilGUI: {Custom-Title: old, Item: {Material: Paper}} # other\n");
+  for (const text of ["", "yes", "it's #1: [hello]", "   ", "A\nB", "a \\ b : )", "💬 <gold>Title"]) {
+    const edited = set(original, "AnvilGUI.Custom-Title", text);
+    assert.equal(parse(edited.source, { version: "1.1" }).AnvilGUI["Custom-Title"], text);
+    assert.match(edited.source, /# other/);
+  }
+  const groups = set(core, ["Permission-Attachment", "Permissions", "on"], ["world.enter"]);
+  assert.deepEqual(parse(groups.source, { version: "1.1" })["Permission-Attachment"].Permissions.on, [
+    "world.enter",
+  ]);
+});
+
+test("plain null loads the default, quoted text stays literal and numeric checks follow the loader", () => {
+  const source = inspect(
+    readYaml("Prompt-Timeout: ~\nCancel-Keyword: null\nPrompt-Prefix: 'null'\nDebug-Mode: on\n"),
+  );
+  assert.equal(source.get("Prompt-Timeout"), "300");
+  assert.equal(source.get("Cancel-Keyword"), "cancel");
+  assert.equal(source.get("Prompt-Prefix"), "null");
+  assert.deepEqual(source.issues, []);
+  assert.deepEqual(inspect(readYaml("Prompt-Timeout: 45.0")).issues, []);
+  for (const yaml of [
+    "Prompt-Timeout: '45.0'",
+    "Prompt-Timeout: 010",
+    "Ignored-Commands: [null]",
+    "Prompt-Timeout: 2147483648",
+    "Debug-Mode: 'on'",
+  ])
+    assert.ok(inspect(readYaml(yaml)).issues.length > 0, yaml);
+});
+
+test("each file contributes only valid local settings and explicit preset controls win", () => {
+  const general = inspect(readYaml("Syntax: {Prompt: {Open: '[', Close: ']'}}"));
+  const config = inspect(
+    readYaml(
+      "ConfirmationUI: {Default-Mode: chat, GUI: {Confirm-Item: {Material: APPLE}}}\nPlayerUI: {Size: 18}",
+    ),
+  );
+  const profile = localSettings(general, config)!;
+  assert.equal(reference(templates.post_command, profile.delimiters), "[!@send_message]");
+  assert.equal(reference(templates.approval_gate, profile.delimiters), "[!gate:@trade_request]");
+  const confirmed = profile.preview(templates.confirmation);
+  assert.deepEqual(confirmed.prompt, templates.confirmation);
+  assert.equal(confirmed.defaults.confirmation?.[11]?.name, "APPLE");
+  assert.equal(confirmed.defaults.confirmation?.[11]?.label, templates.confirmation.confirm_text);
+  const player = {
+    ...templates.player_ui,
+    cancel_button: {
+      show: false,
+      slot: 4,
+      button_icon: "BARRIER",
+      button_text: "",
+      button_hover_text: "",
+      custom_model_data: 0,
+    },
+  };
+  const layout = profile.preview(player).defaults.players;
+  assert.equal(layout?.rows, 2);
+  assert.equal(playerSlots(player, 0, "", layout)[13], undefined);
+  const invalid = inspect(set(core, "Max-Answer-Length", 9999));
+  const validOnly = localSettings(invalid, config)!;
+  assert.equal(validOnly.delimiters, undefined);
+  assert.equal(validOnly.preview(player).defaults.maxAnswerLength, undefined);
+  assert.equal(validOnly.preview(player).defaults.players?.rows, 2);
+  assert.equal(localSettings(inspect(core), inspect(prompts)), undefined);
+});

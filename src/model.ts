@@ -231,10 +231,10 @@ export function exportText(lib: Library) {
   const indented = pretty(file);
   return bytes(indented) <= maxBytes ? indented : JSON.stringify(file);
 }
-export function reference(p: Preset) {
-  if (isPrompt(p)) return "<@" + p.id + ">";
-  if (p.type === "approval_gate") return "<!gate:@" + p.id + ">";
-  return (p.execution_policy === "on_cancel" ? "<!!@" : "<!@") + p.id + ">";
+export function reference(p: Preset, [open, close]: readonly [string, string] = ["<", ">"]) {
+  if (isPrompt(p)) return open + "@" + p.id + close;
+  if (p.type === "approval_gate") return open + "!gate:@" + p.id + close;
+  return open + (p.execution_policy === "on_cancel" ? "!!@" : "!@") + p.id + close;
 }
 
 function checkKeys(node: Node) {

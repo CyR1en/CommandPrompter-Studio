@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { LocalPreview } from "../preview/Session";
 import { ArrowDown, ArrowUp, ChevronDown, GripVertical, Plus, Trash2 } from "lucide-react";
 import { type DialogInput, type DialogBody, type DialogButton, type OfKind } from "../model";
 import { Choice, TextField, Switch, Material, NumberField, IconButton } from "./Controls";
@@ -173,6 +174,7 @@ function BodyFields({ part, set }: { part: DialogBody; set: (p: DialogBody) => v
 }
 
 function InputFields({ row, set }: { row: DialogInput; set: (p: DialogInput) => void }) {
+  const validators = useContext(LocalPreview)?.validators;
   const choices = row.constraints ?? [];
   const numbers = [0, 100, 1].map((v, i) => Number(choices[i] ?? v));
   numbers.push(Number(choices[3] ?? Math.round((numbers[0] + numbers[1]) / 2)));
@@ -192,6 +194,7 @@ function InputFields({ row, set }: { row: DialogInput; set: (p: DialogInput) => 
       />
       <TextField
         label="Field validator"
+        suggestions={validators}
         mono
         value={row.validator}
         placeholder="Optional alias"

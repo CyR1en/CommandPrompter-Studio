@@ -13,6 +13,7 @@ import {
   confirmationSlots,
   type SlotData,
   type Slots,
+  type PreviewDefaults,
 } from "./sample";
 import { ItemStack } from "./Item";
 import { Mini, plain } from "./Text";
@@ -27,11 +28,11 @@ function Slot({ item, x, y, click }: { item: SlotData; x: number; y: number; cli
     <GameControl
       tabIndex={click ? 0 : -1}
       aria-label={plain(title) || "Spacer"}
-      className="mc-slot"
+      className={item.enchanted ? "mc-slot mc-enchanted" : "mc-slot"}
       style={{ left: x, top: y, cursor: click ? "pointer" : "default" }}
       onClick={click}
       tip={
-        title || item.lore ? (
+        !item.hideTooltip && (title || item.lore) ? (
           <>
             <Mini text={title} />
             {item.lore && (
@@ -85,7 +86,7 @@ export function Anvil({
   empty: boolean;
   resultItem?: string;
 }) {
-  const { sample, edit } = usePreviewSession();
+  const { sample, edit, defaults } = usePreviewSession();
   const input = sample.anvil ?? plain(p.prompt_text).slice(0, 50);
   const left = p.left_button,
     cancel = p.right_button;
@@ -114,6 +115,7 @@ export function Anvil({
           label: p.prompt_text,
           lore: left.button_hover_text,
           damage: left.damage,
+          ...defaults.anvil?.input,
         }}
       />
       {cancel.show && (
@@ -125,40 +127,55 @@ export function Anvil({
             label: cancel.button_text,
             lore: cancel.button_hover_text,
             damage: cancel.damage,
+            ...defaults.anvil?.cancel,
           }}
           click={() => answer(null)}
         />
       )}
-      <Slot x={134} y={47} item={{ name: resultItem }} click={() => answer(input)} />
+      <Slot
+        x={134}
+        y={47}
+        item={{ name: resultItem, ...defaults.anvil?.result }}
+        click={() => answer(input)}
+      />
       <PlayerInventory height={166} empty={empty} />
     </div>
   );
 }
 
 type ChestType = OfKind<"item"> | OfKind<"player_ui"> | OfKind<"confirmation">;
-export function chestRows(p: ChestType) {
+export function chestRows(p: ChestType, defaults: PreviewDefaults) {
+  if (p.type === "player_ui" && defaults.players) return defaults.players.rows;
   if (p.type === "confirmation") return 3;
   return p.type === "item" && isHand(p) ? 1 : 6;
 }
-function frame(p: ChestType, filter: string, page: number): { title: string; slots: Slots } {
+function frame(
+  p: ChestType,
+  filter: string,
+  page: number,
+  defaults: PreviewDefaults,
+): { title: string; slots: Slots } {
   switch (p.type) {
     case "item":
       return { title: p.prompt_text, slots: itemSlots(p, page) };
     case "player_ui":
-      return { title: p.prompt_text, slots: playerSlots(p, page, filter) };
+      return { title: p.prompt_text, slots: playerSlots(p, page, filter, defaults.players) };
     case "confirmation":
-      return { title: p.title ?? "&8Confirm Action", slots: confirmationSlots(p) };
+      return {
+        title: p.title ?? "&8Confirm Action",
+        slots: defaults.confirmation ?? confirmationSlots(p),
+      };
   }
 }
 export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empty: boolean }) {
-  const { sample, edit } = usePreviewSession();
+  const { sample, edit, defaults } = usePreviewSession();
   const { search, filter = "", page = 0 } = sample;
-  const { title, slots } = frame(p, filter, page);
+  const { title, slots } = frame(p, filter, page, defaults);
   const pageSize =
     p.type === "item"
       ? (catalogs.get(p.category ?? "all")?.length ?? 0)
       : players.filter((n) => n.toLowerCase().includes(filter.toLowerCase())).length;
-  const rows = chestRows(p),
+  const rows = chestRows(p, defaults),
     height = 114 + rows * 18;
   if (search)
     return (
@@ -172,26 +189,31 @@ export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empt
             anvil: undefined,
           });
         }}
-        p={{
-          type: "anvil",
-          id: "search",
-          title: "&6&lPlayer Search",
-          prompt_text: filter || "Enter Player Name",
-          left_button: {
-            show: true,
-            button_text: "",
-            button_icon: "paper",
-            custom_model_data: 0,
-            button_hover_text: "",
-          },
-          right_button: {
-            show: true,
-            button_text: "Cancel",
-            button_icon: "barrier",
-            custom_model_data: 0,
-            button_hover_text: "",
-          },
-        }}
+        resultItem={defaults.players?.result}
+        p={
+          defaults.players
+            ? { ...defaults.players.search, prompt_text: filter || defaults.players.search.prompt_text }
+            : {
+                type: "anvil",
+                id: "search",
+                title: "&6&lPlayer Search",
+                prompt_text: filter || "Enter Player Name",
+                left_button: {
+                  show: true,
+                  button_text: "",
+                  button_icon: "paper",
+                  custom_model_data: 0,
+                  button_hover_text: "",
+                },
+                right_button: {
+                  show: true,
+                  button_text: "Cancel",
+                  button_icon: "barrier",
+                  custom_model_data: 0,
+                  button_hover_text: "",
+                },
+              }
+        }
       />
     );
   function clicked(item: SlotData) {
@@ -204,7 +226,7 @@ export function Chest({ p, answer, empty }: { p: ChestType; answer: Answer; empt
     if (item.action === "prev") return () => edit({ page: Math.max(0, page - 1) });
     if (item.action === "next")
       return () => {
-        if ((page + 1) * 45 < pageSize) edit({ page: page + 1 });
+        if ((page + 1) * ((rows - 1) * 9) < pageSize) edit({ page: page + 1 });
       };
   }
   return (

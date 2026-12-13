@@ -1,11 +1,17 @@
+import type { PreviewDefaults } from "./sample";
 import { isPrompt, type Preset } from "../model";
 
 export type SampleValue = string | string[] | null;
 export type SampleFeedback = { text: string; status: "ok" | "cancel" | "error" };
 
 // Keep individual form inputs separate, as the plugin validates each answer
-// independently. Use the default config.yml length and cancellation keyword.
-export function sampleFeedback(p: Preset, value: SampleValue): SampleFeedback {
+// independently.
+export function sampleFeedback(
+  p: Preset,
+  value: SampleValue,
+  defaults: PreviewDefaults = {},
+): SampleFeedback {
+  const { cancelKeyword = "cancel", maxAnswerLength = 256 } = defaults;
   if (value === null) return { text: "Cancelled", status: "cancel" };
   const answers = Array.isArray(value) ? value : [value];
   if (!isPrompt(p)) return { text: answers.join(" · "), status: "ok" };
@@ -17,12 +23,15 @@ export function sampleFeedback(p: Preset, value: SampleValue): SampleFeedback {
     const stripped = single.replace(/[§&][0-9a-fklmnor]/gi, "");
     if (
       (p.type === "anvil" || p.type === "chat" || p.type === "sign") &&
-      stripped.trim().toLowerCase() === "cancel"
+      stripped.trim().toLowerCase() === cancelKeyword.toLowerCase()
     ) {
       return { text: "Cancelled", status: "cancel" };
     }
-    if (single.length > 256)
-      return { text: "Input exceeds maximum length of 256 characters.", status: "error" };
+    if (single.length > maxAnswerLength)
+      return {
+        text: "Input exceeds maximum length of " + maxAnswerLength + " characters.",
+        status: "error",
+      };
     const clean = p.sanitize === false ? single : stripped.replace(/[{}\[\]<>()$§&]+/g, "").trim();
     if (
       p.behavior?.answer_type === "INTEGER" &&

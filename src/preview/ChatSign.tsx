@@ -33,7 +33,7 @@ export function Chat({
   answer: Answer;
   empty: boolean;
 }) {
-  const { sample, edit } = usePreviewSession();
+  const { sample, edit, defaults } = usePreviewSession();
   const message = sample.message ?? "";
   const text =
     p.type === "approval_gate"
@@ -45,7 +45,8 @@ export function Chat({
       <div className="mc-chat-log">
         {p.type === "chat" ? (
           <>
-            <Mini text={"<gradient:gold:yellow>[Prompter]</gradient> " + text} />
+            <Mini text={defaults.prefix ?? "<gradient:gold:yellow>[Prompter]</gradient> "} />
+            <Mini text={text} />
             {p.cancel.send &&
               (p.cancel.clickable ? (
                 <GameControl
@@ -94,7 +95,7 @@ export function Chat({
           <input
             spellCheck={false}
             aria-label="Sample chat answer"
-            maxLength={256}
+            maxLength={Math.min(1024, Math.max(256, defaults.maxAnswerLength ?? 256))}
             value={message}
             onChange={(e) => edit({ message: e.target.value })}
           />
@@ -105,20 +106,31 @@ export function Chat({
 }
 
 export function Sign({ p, answer }: { p: OfKind<"sign">; answer: Answer }) {
+  const { sample, edit, defaults } = usePreviewSession();
+  const { position = "bottom", wood = "oak" } = defaults.sign ?? {};
   const lines = p.default_lines?.length ? p.default_lines : p.prompt_text.split("{br}").slice(0, 3);
-  const original = Array.from({ length: 4 }, (_, i) => plain(lines[i] ?? ""));
-  const { sample, edit } = usePreviewSession();
+  const start = p.default_lines?.length
+    ? 0
+    : position === "top"
+      ? 1
+      : position === "top-aggregate"
+        ? 4 - lines.length
+        : 0;
+  const original = Array.from({ length: 4 }, (_, i) => plain(lines[i - start] ?? ""));
   const values = sample.lines ?? original;
   function done() {
     const parts = values
       .map((v, i) => (v.trim() === original[i].trim() ? "" : v.trim()))
       .filter(Boolean);
-    answer(p.default_lines?.length ? parts.join(" ") : values[3].trim());
+    if (p.default_lines?.length) answer(parts.join(" "));
+    else if (position === "top-aggregate") answer(values.slice(0, start).join(" ").trim());
+    else if (position === "bottom-aggregate") answer(values.slice(lines.length).join(" ").trim());
+    else answer(values[position === "top" ? 0 : 3].trim());
   }
   return (
     <div className="mc-sign">
       <div>Edit Sign Message</div>
-      <div className="mc-sign-board">
+      <div className="mc-sign-board" style={{ backgroundImage: "url(/minecraft/" + wood + ".png)" }}>
         {values.map((v, i) => (
           <input
             key={i}
