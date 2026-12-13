@@ -422,10 +422,7 @@ export const sections: Section[] = [
       "Button models",
       ["Cancel", "Previous", "Next", "Info", "Page-Info"].map((name) => ({
         ...model("ItemUI." + name + ".Item-Model", name.replace("-Info", " info") + " model"),
-        hint:
-          name === "Cancel"
-            ? "Use a resource pack model key, or leave empty for the default item. The preview uses default textures."
-            : undefined,
+        hint: name === "Cancel" ? "Choose a pack model or leave empty for the default item." : undefined,
       })),
     ),
     group("Other models", [

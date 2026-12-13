@@ -1,9 +1,24 @@
 import type { OfKind, Prompt } from "../model";
-import { filler, type PlayerLayout, type PreviewDefaults, type Slots } from "../preview/sample";
+import {
+  filler,
+  type ItemModels,
+  type PlayerLayout,
+  type PreviewDefaults,
+  type Slots,
+} from "../preview/sample";
 import type { LocalSettings } from "../preview/Session";
 import { materialKey, templates } from "../templates";
 import { names } from "./document";
 import { checked, promptTokens, signs, type Config } from "./validation";
+
+export function modelSettings({ get }: Config, path: string) {
+  const search = path.startsWith("PlayerUI.Search.");
+  const prefix = path + (path === "PlayerUI.Skull" ? "-" : ".");
+  return {
+    item_model: get(prefix + (search ? "ItemModel" : "Item-Model")) || undefined,
+    custom_model_data: Number(get(prefix + (search ? "CustomModelData" : "Custom-Model-Data"))) || 0,
+  };
+}
 
 function anvil(config: Config, search: boolean): OfKind<"anvil"> {
   const { get } = config;
@@ -24,7 +39,7 @@ function anvil(config: Config, search: boolean): OfKind<"anvil"> {
       show: true,
       button_icon: get(left + "Material"),
       button_text: text,
-      custom_model_data: 0,
+      ...modelSettings(config, root + (search ? "AnvilItem" : "Item")),
       button_hover_text: search ? "" : get(left + "HoverText"),
       damage: search ? 0 : Number(get(left + "Damage")) || 0,
     },
@@ -33,7 +48,7 @@ function anvil(config: Config, search: boolean): OfKind<"anvil"> {
       button_icon: get(right + "Material"),
       button_text: get(right + "Text"),
       button_hover_text: get(right + "HoverText"),
-      custom_model_data: 0,
+      ...modelSettings(config, root + "CancelItem"),
     },
   };
 }
@@ -50,6 +65,7 @@ function players(config: Config): PlayerLayout {
     if (column >= 1 && column <= 9)
       controls[(rows - 1) * 9 + column - 1] = {
         name: get(prefix + "Item"),
+        ...modelSettings(config, "PlayerUI." + key),
         label: get(prefix + "Text"),
         action,
       };
@@ -58,6 +74,8 @@ function players(config: Config): PlayerLayout {
     rows,
     controls,
     nameFormat: get("PlayerUI.Skull-Name-Format"),
+    head: modelSettings(config, "PlayerUI.Skull"),
+    emptyModel: get("PlayerUI.Empty-Item-Model"),
     sorted: checked(get("PlayerUI.Sorted")),
     emptyMessage: get("PlayerUI.Empty-Message"),
     search: anvil(config, true),
@@ -65,9 +83,23 @@ function players(config: Config): PlayerLayout {
   };
 }
 
+function itemModels({ get }: Config): ItemModels {
+  const model = (key: string) => get("ItemUI." + key + ".Item-Model");
+  return {
+    cancel: model("Cancel"),
+    previous: model("Previous"),
+    next: model("Next"),
+    info: model("Info"),
+    page: model("Page-Info"),
+    filler: model("Filler"),
+    empty: model("Empty"),
+  };
+}
+
 function confirmation(config: Config, preset?: OfKind<"confirmation">): Slots {
   const slots: Slots = {};
-  for (let i = 0; i < 27; i++) slots[i] = filler;
+  const pane = { ...filler, item_model: config.get("ConfirmationUI.GUI.Filler-Item.Item-Model") };
+  for (let i = 0; i < 27; i++) slots[i] = pane;
   for (const name of ["Confirm", "Cancel", "Info"]) {
     const prefix = "ConfirmationUI.GUI." + name + "-Item.";
     const index = Number(config.get(prefix + "Slot"));
@@ -76,6 +108,7 @@ function confirmation(config: Config, preset?: OfKind<"confirmation">): Slots {
     if (index >= 0 && index <= 26)
       slots[index] = {
         name: config.get(prefix + "Material"),
+        item_model: config.get(prefix + "Item-Model"),
         label: override ?? config.get(prefix + "Name"),
         action: name === "Confirm" ? "confirm" : name === "Cancel" ? "cancel" : undefined,
         lore: name === "Info" ? (preset ?? templates.confirmation).prompt_text : undefined,
@@ -146,7 +179,8 @@ function signLayout({ get }: Config) {
   };
 }
 
-function anvilAppearance({ get }: Config, search: boolean) {
+function anvilAppearance(config: Config, search: boolean) {
+  const { get } = config;
   const root = search ? "PlayerUI.Search." : "AnvilGUI.";
   function appearance(key: string) {
     return {
@@ -155,9 +189,9 @@ function anvilAppearance({ get }: Config, search: boolean) {
     };
   }
   return {
-    input: appearance("Item"),
+    input: appearance(search ? "AnvilItem" : "Item"),
     cancel: appearance("CancelItem"),
-    result: appearance("ResultItem"),
+    result: { ...appearance("ResultItem"), ...modelSettings(config, root + "ResultItem") },
   };
 }
 
@@ -200,6 +234,9 @@ export function localSettings(general: Config, prompts: Config): LocalSettings |
           case "player_ui":
             defaults.players = players(prompts);
             defaults.anvil = anvilAppearance(prompts, true);
+            break;
+          case "item":
+            defaults.itemModels = itemModels(prompts);
             break;
           case "confirmation":
             defaults.confirmation = confirmation(prompts, p);
@@ -270,7 +307,8 @@ export function example(section: string, general: Config, prompts: Config): Exam
         "Confirmation preview",
       );
     case "items":
-      return sample(templates.item, "Default textures");
+      defaults.itemModels = itemModels(prompts);
+      return sample(templates.item, "Item preview");
     default:
       return undefined;
   }

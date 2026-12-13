@@ -4,6 +4,8 @@
 
 Pairing exchanges preset libraries only. The [configuration editor](GUIDE.md#edit-configuration) stores `config.yml` and `prompt-config.yml` locally. Neither file is part of a connection, draft or publish request.
 
+To preview custom items in a paired draft, [open a resource pack ZIP](GUIDE.md#preview-a-resource-pack) in the browser. The plugin sends no pack URL or assets. The ZIP stays in the tab, and only the preset fields such as `item_model` and `custom_model_data` travel with the library.
+
 ## What to trust
 
 Use a browser and Studio host you trust. The host serves the JavaScript that handles the plaintext file. A compromised host, browser extension, plugin with console authority or server administrator could change presets. A prompt alone can change how a privileged command validates input. Approve only your own tab.

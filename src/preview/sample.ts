@@ -1,4 +1,5 @@
 import type { OfKind } from "../model";
+import type { ModelSettings, PreviewItem } from "../pack/models";
 import catalog from "../generated/catalog.json";
 import { materialKey, navigation } from "../templates";
 
@@ -28,8 +29,7 @@ export const bag: Record<number, SlotData> = {
   25: { name: "arrow", amount: 32 },
   26: { name: "feather", amount: 7 },
 };
-export type SlotData = {
-  name: string;
+export type SlotData = PreviewItem & {
   amount?: number;
   label?: string;
   lore?: string;
@@ -45,16 +45,23 @@ export type PlayerLayout = {
   controls: Slots;
   nameFormat: string;
   sorted: boolean;
+  head: ModelSettings;
+  emptyModel: string;
   emptyMessage: string;
   search: OfKind<"anvil">;
   result: string;
 };
+export type ItemModels = Record<
+  "cancel" | "previous" | "next" | "info" | "page" | "filler" | "empty",
+  string
+>;
 export type PreviewDefaults = {
   prefix?: string;
   cancelKeyword?: string;
   maxAnswerLength?: number;
   sign?: { wood: string; position: string };
   players?: PlayerLayout;
+  itemModels?: ItemModels;
   confirmation?: Slots;
   anvil?: { input: Partial<SlotData>; cancel: Partial<SlotData>; result: Partial<SlotData> };
 };
@@ -73,11 +80,16 @@ export function playerSlots(
   const limit = ((layout?.rows ?? 6) - 1) * 9;
   if (layout?.sorted) targets.sort();
   if (!targets.length && layout)
-    slots[Math.floor(limit / 2)] = { name: "gray_dye", label: layout.emptyMessage };
+    slots[Math.floor(limit / 2)] = {
+      name: "gray_dye",
+      label: layout.emptyMessage,
+      item_model: layout.emptyModel,
+    };
   targets.slice(page * limit, page * limit + limit).forEach(
     (name, i) =>
       (slots[i] = {
         name: "head_" + name.toLowerCase(),
+        ...layout?.head,
         label: layout ? layout.nameFormat.replaceAll("%s", name) : "<gold>" + name,
         choice: name,
       }),
@@ -106,6 +118,8 @@ export function playerSlots(
         name: b.button_icon,
         label: b.button_text,
         lore: b.button_hover_text,
+        item_model: b.item_model,
+        custom_model_data: b.custom_model_data,
         action: key === "cancel_button" ? "cancel" : key === "previous_button" ? "prev" : "next",
       };
   }
@@ -123,8 +137,10 @@ export function confirmationSlots(p: OfKind<"confirmation">) {
 export function isHand(p: OfKind<"item">) {
   return ["hand", "mainhand"].includes(p.source?.toLowerCase() ?? "");
 }
-export function itemSlots(p: OfKind<"item">, page: number) {
+export function itemSlots(p: OfKind<"item">, page: number, models?: ItemModels) {
   const slots: Slots = {};
+  const pane = { ...filler, item_model: models?.filler };
+  const close = { ...cancel, item_model: models?.cancel };
   const source = p.source?.toLowerCase();
   function selectable(item: SlotData, slot: number) {
     const name = materialKey(item.name);
@@ -137,37 +153,49 @@ export function itemSlots(p: OfKind<"item">, page: number) {
     return { ...item, choice };
   }
   if (isHand(p)) {
-    for (let i = 0; i < 8; i++) slots[i] = filler;
+    for (let i = 0; i < 8; i++) slots[i] = pane;
     slots[4] = selectable(hotbar[0], 0);
-    slots[8] = cancel;
+    slots[8] = close;
   } else if (source === "catalog") {
     const list = catalogs.get(p.category ?? "all") ?? [];
     list.slice(page * 45, page * 45 + 45).forEach((name, i) => (slots[i] = selectable({ name }, i)));
-    if (!list.length) slots[22] = { name: "gray_dye", label: "<gray>No items available" };
-    for (let i = 45; i < 54; i++) slots[i] = filler;
-    slots[45] = { name: "arrow", label: "<yellow>Previous Page", action: "prev" };
-    slots[52] = { name: "arrow", label: "<yellow>Next Page", action: "next" };
+    if (!list.length)
+      slots[22] = { name: "gray_dye", label: "<gray>No items available", item_model: models?.empty };
+    for (let i = 45; i < 54; i++) slots[i] = pane;
+    slots[45] = {
+      name: "arrow",
+      label: "<yellow>Previous Page",
+      action: "prev",
+      item_model: models?.previous,
+    };
+    slots[52] = { name: "arrow", label: "<yellow>Next Page", action: "next", item_model: models?.next };
     slots[49] = list.length
       ? {
           name: "paper",
+          item_model: models?.page,
           label: "<aqua>Page " + (page + 1) + " of " + Math.ceil(list.length / 45),
           lore: "<gray>" + list.length + " items",
         }
-      : { name: "paper", label: "<gray>No items" };
-    slots[53] = cancel;
+      : { name: "paper", label: "<gray>No items", item_model: models?.page };
+    slots[53] = close;
   } else {
     // Armor mode shows the same snapshot. Only the offhand and armor respond.
     for (const [i, slot] of Object.entries(bag))
       slots[Number(i)] = source === "armor" ? slot : selectable(slot, Number(i) + 9);
     hotbar.forEach((slot, i) => (slots[i + 27] = source === "armor" ? slot : selectable(slot, i)));
-    for (let i = 36; i <= 52; i++) slots[i] = filler;
+    for (let i = 36; i <= 52; i++) slots[i] = pane;
     ["shield", "diamond_boots", "diamond_leggings", "diamond_chestplate", "diamond_helmet"].forEach(
       (name, i) => {
         slots[45 + i] = selectable({ name }, i === 0 ? 40 : i + 35);
       },
     );
-    slots[50] = { name: "paper", label: "<yellow>Information", lore: p.prompt_text };
-    slots[53] = cancel;
+    slots[50] = {
+      name: "paper",
+      label: "<yellow>Information",
+      lore: p.prompt_text,
+      item_model: models?.info,
+    };
+    slots[53] = close;
   }
   return slots;
 }

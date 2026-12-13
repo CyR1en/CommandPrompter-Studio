@@ -3,6 +3,7 @@ import { LocalPreview } from "../preview/Session";
 import { ArrowDown, ArrowUp, ChevronDown, GripVertical, Plus, Trash2 } from "lucide-react";
 import { type DialogInput, type DialogBody, type DialogButton, type OfKind } from "../model";
 import { Choice, TextField, Switch, Material, NumberField, IconButton } from "./Controls";
+import { ModelField } from "./PackControls";
 import { plain } from "../preview/Text";
 import { titleCase } from "../templates";
 
@@ -160,11 +161,8 @@ function BodyFields({ part, set }: { part: DialogBody; set: (p: DialogBody) => v
             placeholder={1}
             change={(amount) => set({ ...part, amount })}
           />
-          <TextField
-            label="Item model"
-            mono
-            value={part.item_model}
-            placeholder="Optional"
+          <ModelField
+            item={{ name: part.material ?? "paper", item_model: part.item_model }}
             change={(v) => set({ ...part, item_model: v || undefined })}
           />
         </>

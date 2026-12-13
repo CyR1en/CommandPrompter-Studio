@@ -324,6 +324,7 @@ type TextProps = {
   maxLength?: number;
   hideLabel?: boolean;
   suggestions?: string[];
+  suffix?: ReactNode;
 };
 export function TextField({
   label,
@@ -340,6 +341,7 @@ export function TextField({
   maxLength,
   hideLabel,
   suggestions,
+  suffix,
 }: TextProps) {
   const id = useId();
   const ref = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
@@ -385,6 +387,7 @@ export function TextField({
         {format && (
           <Formatter input={ref} value={value ?? ""} change={change} label={ariaLabel ?? label} />
         )}
+        {suffix}
       </div>
       {(hint || error) && <small className={error ? "field-error" : "hint"}>{error || hint}</small>}
     </div>
@@ -400,6 +403,7 @@ type NumProps = {
   placeholder?: number | string;
   unit?: string;
   decimal?: boolean;
+  suffix?: ReactNode;
 };
 export function NumberField({
   label,
@@ -410,7 +414,9 @@ export function NumberField({
   placeholder,
   unit,
   decimal,
+  suffix,
 }: NumProps) {
+  const id = useId();
   const [draft, setDraft] = useState<string>();
   function update(v: string) {
     setDraft(v);
@@ -419,10 +425,13 @@ export function NumberField({
       change(Math.min(2147483647, Math.max(-2147483648, decimal ? Number(v) : Math.trunc(Number(v)))));
   }
   return (
-    <label className="control">
-      <span className="field-name">{label}</span>
+    <div className="control">
+      <label className="field-name" htmlFor={id}>
+        {label}
+      </label>
       <span className="field">
         <input
+          id={id}
           aria-label={label}
           type="number"
           min={min}
@@ -434,8 +443,9 @@ export function NumberField({
           onChange={(e) => update(e.target.value)}
         />
         {unit && <span className="unit">{unit}</span>}
+        {suffix}
       </span>
-    </label>
+    </div>
   );
 }
 

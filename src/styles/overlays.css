@@ -592,3 +592,90 @@
     flex: 1;
   }
 }
+
+.pack-icon {
+  display: inline-grid;
+  flex: none;
+  overflow: hidden;
+  pointer-events: none;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+.pack-icon > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: fill;
+}
+.pack-popup,
+.pack-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pack-popup {
+  width: 316px;
+  max-height: var(--radix-popover-content-available-height);
+  padding: 14px;
+  overflow: auto;
+}
+.pack-popup .field {
+  flex: none;
+  padding-left: 10px;
+  color: var(--muted);
+}
+.pack-popup h4 {
+  overflow-wrap: anywhere;
+}
+.scene-options > .pack-controls {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 14px;
+}
+.pack-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.pack-name > div {
+  min-width: 0;
+  flex: 1;
+}
+.pack-name strong,
+.pack-source {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pack-name strong {
+  font-size: 13px;
+  font-weight: 510;
+}
+.pack-name > svg,
+.pack-controls a,
+.pack-active {
+  color: var(--mint);
+}
+.pack-choices {
+  max-height: 290px;
+  min-height: 44px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pack-choices .menu-item {
+  width: 100%;
+  font: 12px var(--mono);
+  text-align: left;
+  padding: 7px;
+}
+.pack-choices .menu-item:hover,
+.pack-choices .menu-item:focus-visible {
+  background: #ffffff12;
+}
+.pack-choices .menu-item[aria-pressed="true"] {
+  color: var(--mint);
+  background: #73eeb311;
+}

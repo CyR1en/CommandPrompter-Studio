@@ -26,6 +26,7 @@ import { Stage, type Scene, type Settings } from "../preview/Stage";
 import { LocalPreview, PreviewSession } from "../preview/Session";
 import { sampleFeedback, type SampleFeedback, type SampleValue } from "../preview/answers";
 import { IconButton, Material, Switch } from "./Controls";
+import { PackButton, PackControls } from "./PackControls";
 import { CopyButton } from "./Library";
 
 export const CodeEditor = lazy(() => import("./CodeEditor"));
@@ -68,7 +69,11 @@ function SceneOptions({
   }
   return (
     <Popover.Root>
-      <Popover.Trigger className="glass scene-button" aria-label="Preview settings">
+      <Popover.Trigger
+        className="glass scene-button"
+        aria-label="Preview settings"
+        title="Preview settings"
+      >
         <ImageIcon size={15} />
         <span>{settings.custom ? "Custom" : scenes[settings.scene]}</span>
         <ChevronDown size={14} />
@@ -128,10 +133,8 @@ function SceneOptions({
               change={(resultItem) => change({ ...settings, resultItem })}
             />
           )}
-          <small>
-            Java Edition 26.1.2 · Default textures. These preview settings stay out of your exported
-            file.
-          </small>
+          <PackControls />
+          <small>Java Edition 26.1.2 · Preview settings stay out of your exported file.</small>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -283,6 +286,7 @@ export function Canvas({
           </IconButton>
         </div>
         <div className="glass more-preview">
+          <PackButton />
           <IconButton
             label="Reset preview"
             onClick={() => {

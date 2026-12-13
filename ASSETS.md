@@ -4,6 +4,10 @@
 
 The preview targets the default English Java Edition 26.1.2 interface with CommandPrompter 3.4.0. Window bounds, control positions, texture crops and text metrics are taken from that client. [MC Assets](https://mcasset.cloud/26.1.2/assets/minecraft/textures/gui) provides a visual index of its GUI textures.
 
+For custom items, the browser can [read a local resource pack](GUIDE.md#preview-a-resource-pack). It resolves item definitions and numeric variants against the imported models, textures and overlays for resource format 84.0. The built-in atlas supplies vanilla icons.
+
+The [sample resource pack](public/studio-demo.zip) contains three original 16×16 pixel patterns and their model definitions. It references the client's default paper and diamond sword models for other values.
+
 The build reads the [Java Edition client](https://piston-data.mojang.com/v1/objects/4e618f09a0c649dde3fdf829df443ce0b8831e65/client.jar) directly, checks its SHA-256 digest and extracts the GUI resources needed by the preview. The client and extracted resources are excluded from Git. The converter in `scripts/prepare-assets.mjs` preserves bitmap font advances, and `scripts/items.mjs` renders item icons from textures and block models. Animated items use one frame. Some special models and item tints are approximations. The server supplies player skins, resource packs, translations and configured defaults in a real play session.
 
 Minecraft and its game resources belong to Mojang and Microsoft. This is an independent editor for CommandPrompter. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. The repository license applies to the Studio source. It does not grant rights to third-party artwork. The local interface fonts are Geist and Geist Mono, distributed by Fontsource under the SIL Open Font License.
