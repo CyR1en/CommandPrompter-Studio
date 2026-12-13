@@ -3,7 +3,8 @@ import { LocalPreview } from "../preview/Session";
 import { Play, Plus, X } from "lucide-react";
 import type { AnvilButton, OfKind, Prompt, NavButton } from "../model";
 import { titleCase, materialKey, navigation } from "../templates";
-import { Item } from "../preview/Item";
+import { ModelIcon } from "../preview/Item";
+import { ModelField, PackPicker } from "./PackControls";
 import { Choice, Fold, IconButton, Material, NumberField, Switch, TextField } from "./Controls";
 import { DialogFields } from "./DialogFields";
 
@@ -18,11 +19,13 @@ function ControlItem({
   set: (b: AnvilButton | NavButton) => void;
   input?: boolean;
 }) {
+  const preview = { ...item, name: item.button_icon };
+  const setData = (v: number | undefined) => set({ ...item, custom_model_data: v ?? 0 });
   return (
     <Fold
       title={name}
       description={!item.show && !input ? "Hidden" : titleCase(materialKey(item.button_icon))}
-      icon={<Item name={item.button_icon} size={26} />}
+      icon={<ModelIcon item={preview} size={26} />}
     >
       {!input && <Switch label="Show item" on={item.show} change={(show) => set({ ...item, show })} />}
       {(input || item.show) && (
@@ -63,16 +66,20 @@ function ControlItem({
             <NumberField
               label="Model data"
               value={item.custom_model_data}
-              change={(v) => set({ ...item, custom_model_data: v ?? 0 })}
+              change={setData}
+              suffix={
+                <PackPicker
+                  item={preview}
+                  kind="data"
+                  allItems
+                  change={({ name, item_model, custom_model_data }) =>
+                    set({ ...item, button_icon: name, item_model, custom_model_data })
+                  }
+                />
+              }
             />
           </div>
-          <TextField
-            label="Item model"
-            mono
-            value={item.item_model}
-            placeholder="pack:ui/icon"
-            change={(v) => set({ ...item, item_model: v || undefined })}
-          />
+          <ModelField item={preview} change={(v) => set({ ...item, item_model: v || undefined })} />
         </>
       )}
     </Fold>

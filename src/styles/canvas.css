@@ -561,6 +561,12 @@
   }
 }
 @container (max-width:355px) {
+  .more-preview .pack-button {
+    display: none;
+  }
+  .more-preview .pack-button + .icon-button:before {
+    display: none;
+  }
   .mode-switch button > svg {
     display: none;
   }

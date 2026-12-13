@@ -12,10 +12,10 @@ import {
 } from "../src/config/document";
 import { fieldsFor, filenames, sections } from "../src/config/fields";
 import { inspectConfig, promptTokens } from "../src/config/validation";
-import { localSettings } from "../src/config/previewData";
+import { example, localSettings } from "../src/config/previewData";
 import { templates } from "../src/templates";
 import { reference } from "../src/model";
-import { playerSlots } from "../src/preview/sample";
+import { itemSlots, playerSlots } from "../src/preview/sample";
 
 function load(source: string) {
   return readYaml(readFileSync(new URL("../fixtures/" + source, import.meta.url), "utf8"));
@@ -329,4 +329,103 @@ test("each file contributes only valid local settings and explicit preset contro
   assert.equal(validOnly.preview(player).defaults.maxAnswerLength, undefined);
   assert.equal(validOnly.preview(player).defaults.players?.rows, 2);
   assert.equal(localSettings(inspect(core), inspect(prompts)), undefined);
+});
+
+test("pack settings follow the plugin's anvil, player search, head and navigation precedence", () => {
+  const config = inspect(
+    readYaml(`
+AnvilGUI:
+  Item: {Item-Model: "ui:input", Custom-Model-Data: 5}
+  CancelItem: {Item-Model: "ui:cancel", Custom-Model-Data: 6}
+  ResultItem: {Item-Model: "ui:result", Custom-Model-Data: 7}
+PlayerUI:
+  Skull-Item-Model: "ui:head"
+  Skull-Custom-Model-Data: 8
+  Empty-Item-Model: "ui:empty"
+  Previous: {Item-Model: "ui:back", Custom-Model-Data: 9}
+  Search:
+    Item-Model: "ui:search"
+    Custom-Model-Data: 10
+    AnvilItem: {ItemModel: "ui:typing", CustomModelData: 11}
+    ResultItem: {ItemModel: "ui:find", CustomModelData: 12}
+    CancelItem: {ItemModel: "ui:stop", CustomModelData: 13}
+`),
+  );
+  assert.deepEqual(config.issues, []);
+  const general = inspect(core);
+  const anvil = example("anvil", general, config)!.prompt;
+  assert.equal(anvil.type, "anvil");
+  assert.equal(anvil.left_button.item_model, "ui:input");
+  assert.equal(anvil.left_button.custom_model_data, 5);
+  assert.equal(anvil.right_button.item_model, "ui:cancel");
+  assert.equal(anvil.right_button.custom_model_data, 6);
+  const profile = localSettings(general, config)!;
+  const preset = profile.preview(templates.anvil);
+  assert.deepEqual(preset.prompt, templates.anvil);
+  assert.equal(preset.defaults.anvil?.result.item_model, "ui:result");
+  assert.equal(preset.defaults.anvil?.result.custom_model_data, 7);
+  const { players, anvil: search } = profile.preview(templates.player_ui).defaults;
+  assert.ok(players);
+  const slots = playerSlots(templates.player_ui, 0, "", players);
+  assert.equal(slots[0]?.item_model, "ui:head");
+  assert.equal(slots[0]?.custom_model_data, 8);
+  assert.equal(slots[47]?.item_model, "ui:back");
+  assert.equal(slots[47]?.custom_model_data, 9);
+  assert.equal(slots[53]?.item_model, "ui:search");
+  assert.equal(slots[53]?.custom_model_data, 10);
+  assert.equal(playerSlots(templates.player_ui, 0, "nobody", players)[22]?.item_model, "ui:empty");
+  assert.equal(players.search.left_button.item_model, "ui:typing");
+  assert.equal(players.search.left_button.custom_model_data, 11);
+  assert.equal(search?.result.item_model, "ui:find");
+  assert.equal(search?.result.custom_model_data, 12);
+  assert.equal(players.search.right_button.item_model, "ui:stop");
+  assert.equal(players.search.right_button.custom_model_data, 13);
+  const previous_button = {
+    show: true,
+    slot: 2,
+    button_text: "Back",
+    button_icon: "paper",
+    button_hover_text: "",
+    item_model: "ui:custom",
+    custom_model_data: 14,
+  };
+  const overridden = playerSlots({ ...templates.player_ui, previous_button }, 0, "", players)[47];
+  assert.equal(overridden?.item_model, "ui:custom");
+  assert.equal(overridden?.custom_model_data, 14);
+});
+
+test("pack models reach all item picker surfaces and confirmation filler independently", () => {
+  const config = inspect(
+    readYaml(`
+ItemUI:
+  Filler: {Item-Model: "ui:filler"}
+  Cancel: {Item-Model: "ui:close"}
+  Previous: {Item-Model: "ui:prev"}
+  Next: {Item-Model: "ui:next"}
+  Info: {Item-Model: "ui:info"}
+  Page-Info: {Item-Model: "ui:page"}
+  Empty: {Item-Model: "ui:empty"}
+ConfirmationUI:
+  GUI:
+    Filler-Item: {Item-Model: "ui:background"}
+    Confirm-Item: {Item-Model: "ui:yes"}
+`),
+  );
+  const profile = localSettings(inspect(core), config)!;
+  const models = profile.preview(templates.item).defaults.itemModels;
+  const catalog = itemSlots({ ...templates.item, category: "nothing" }, 0, models);
+  assert.deepEqual(
+    [22, 45, 46, 49, 52, 53].map((n) => catalog[n]?.item_model),
+    ["ui:empty", "ui:prev", "ui:filler", "ui:page", "ui:next", "ui:close"],
+  );
+  const inventory = itemSlots({ ...templates.item, source: "inventory" }, 0, models);
+  assert.equal(inventory[50]?.item_model, "ui:info");
+  assert.equal(inventory[36]?.item_model, "ui:filler");
+  const hand = itemSlots({ ...templates.item, source: "hand" }, 0, models);
+  assert.equal(hand[0]?.item_model, "ui:filler");
+  assert.equal(hand[8]?.item_model, "ui:close");
+  const confirm = profile.preview(templates.confirmation).defaults.confirmation;
+  assert.equal(confirm?.[0]?.item_model, "ui:background");
+  assert.equal(confirm?.[11]?.item_model, "ui:yes");
+  assert.equal(itemSlots(templates.item, 0)[46]?.item_model, undefined);
 });

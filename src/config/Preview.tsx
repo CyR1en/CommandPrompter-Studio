@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Eye, Maximize2, RotateCcw, Shrink, Terminal, X } from "lucide-react";
 import { IconButton } from "../components/Controls";
+import { PackButton } from "../components/PackControls";
 import { Stage } from "../preview/Stage";
 import { PreviewSession } from "../preview/Session";
 import { sampleFeedback, type SampleFeedback } from "../preview/answers";
@@ -30,6 +31,7 @@ function Interactive({ sample }: { sample: Example }) {
       <div className="config-preview-header">
         <Eye size={16} />
         <h2>{title}</h2>
+        <PackButton />
         <IconButton
           label="Reset preview"
           onClick={() => {

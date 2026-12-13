@@ -160,7 +160,12 @@ export function Dialog({ p, answer }: { p: OfKind<"dialog"> | OfKind<"confirmati
         )}
         {p.base?.body?.map((v, i) =>
           v.type === "item" ? (
-            <ItemStack key={i} name={v.material ?? "paper"} amount={v.amount} />
+            <ItemStack
+              key={i}
+              name={v.material ?? "paper"}
+              amount={v.amount}
+              item_model={v.item_model}
+            />
           ) : (
             <div key={i} style={{ width: v.width ?? 200, maxWidth: "100%" }}>
               <Mini text={v.content ?? ""} />

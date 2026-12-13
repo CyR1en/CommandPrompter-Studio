@@ -44,7 +44,7 @@ function Slot({ item, x, y, click }: { item: SlotData; x: number; y: number; cli
         ) : undefined
       }
     >
-      <ItemStack name={item.name} amount={item.amount} />
+      <ItemStack {...item} />
       {!!item.damage && (
         <span className="mc-durability">
           <span
@@ -112,6 +112,8 @@ export function Anvil({
         y={47}
         item={{
           name: left.button_icon,
+          item_model: left.item_model,
+          custom_model_data: left.custom_model_data,
           label: p.prompt_text,
           lore: left.button_hover_text,
           damage: left.damage,
@@ -124,6 +126,8 @@ export function Anvil({
           y={47}
           item={{
             name: cancel.button_icon,
+            item_model: cancel.item_model,
+            custom_model_data: cancel.custom_model_data,
             label: cancel.button_text,
             lore: cancel.button_hover_text,
             damage: cancel.damage,
@@ -157,7 +161,7 @@ function frame(
 ): { title: string; slots: Slots } {
   switch (p.type) {
     case "item":
-      return { title: p.prompt_text, slots: itemSlots(p, page) };
+      return { title: p.prompt_text, slots: itemSlots(p, page, defaults.itemModels) };
     case "player_ui":
       return { title: p.prompt_text, slots: playerSlots(p, page, filter, defaults.players) };
     case "confirmation":
