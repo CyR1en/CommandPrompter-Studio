@@ -15,7 +15,7 @@ import { Confirm, Shortcuts } from "../components/Dialogs";
 import { CopyButton } from "../components/Library";
 import { StudioHeader, useNarrowLayout } from "../components/StudioHeader";
 import { readYaml, sectionLine, YamlSyntaxError } from "./document";
-import { filenames, fieldsFor, sections, type Section } from "./fields";
+import { filenames, fieldsFor, sections, type Filename, type Section } from "./fields";
 import { ImportConfig, ExportConfig } from "./FileDialogs";
 import { ConfigForm } from "./Form";
 import { FileOverview, Navigation } from "./Navigation";
@@ -28,7 +28,7 @@ import "./config.css";
 type Props = {
   visible: boolean;
   storageNotice: ReactNode;
-  onSaved: (saved: boolean) => void;
+  onSaveStatus: (status: Record<Filename, boolean>) => void;
   onSettings: (settings: LocalSettings | undefined) => void;
   switchWorkspace: () => void;
   report: (message: string, error?: boolean) => void;
@@ -48,15 +48,18 @@ function initialSection() {
 export default function ConfigStudio({
   visible,
   storageNotice,
-  onSaved,
+  onSaveStatus,
   onSettings,
   switchWorkspace,
   report,
   copy,
 }: Props) {
   const files = useConfig(report);
-  const saved = filenames.every((name) => files[name].saved);
-  useLayoutEffect(() => onSaved(saved), [saved, onSaved]);
+  const generalSaved = files["config.yml"].saved;
+  const promptsSaved = files["prompt-config.yml"].saved;
+  useLayoutEffect(() => {
+    onSaveStatus({ "config.yml": generalSaved, "prompt-config.yml": promptsSaved });
+  }, [generalSaved, promptsSaved, onSaveStatus]);
   const general = files["config.yml"].config;
   const prompts = files["prompt-config.yml"].config;
   useLayoutEffect(() => {
@@ -130,14 +133,14 @@ export default function ConfigStudio({
     if (!narrow && drawer) open(undefined);
   }, [narrow, drawer]);
   useEffect(() => {
-    if (!dirty && saved) return;
+    if (!dirty && generalSaved && promptsSaved) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, saved]);
+  }, [dirty, generalSaved, promptsSaved]);
   useEffect(() => {
     if (!visible) return;
     function keyboard(event: KeyboardEvent) {

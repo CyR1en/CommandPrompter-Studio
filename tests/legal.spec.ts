@@ -62,9 +62,47 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
   await expect(notice(page)).toContainText("unavailable");
   await button(page, "Dismiss storage notice").click();
   await button(page, "Configuration").click();
+  await expect(notice(page)).toHaveCount(0);
   await page.getByLabel("Prompt prefix", { exact: true }).fill("Still editable");
+  await expect(notice(page)).toContainText("config.yml");
+  await button(page, "Dismiss storage notice").click();
   await expect(notice(page)).toHaveCount(0);
   await expect(button(page, "Export")).toBeEnabled();
+});
+
+test("dismissing a YAML warning does not hide a later save failure in another file", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "Configuration").click();
+  await page.evaluate(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key.startsWith("cmdp.studio.v1") && !value.includes("Recovered")) {
+        throw new DOMException("No space", "QuotaExceededError");
+      }
+      store.call(this, key, value);
+    };
+  });
+  await page.getByLabel("Prompt prefix", { exact: true }).fill("Unsaved settings");
+  await expect(notice(page)).toContainText("Export");
+  await button(page, "Dismiss storage notice").click();
+  await button(page, "Presets").click();
+  const title = page.getByLabel("Window title", { exact: true });
+  await title.fill("Unsaved presets");
+  await expect(notice(page)).toContainText("presets.json");
+  await expect(notice(page)).toContainText("config.yml");
+  await button(page, "Dismiss storage notice").click();
+  await title.fill("Recovered");
+  await expect(page.locator(".save-state:visible")).toContainText("Saved");
+  await expect(notice(page)).toHaveCount(0);
+  await title.fill("Another failure");
+  await expect(notice(page)).toContainText("presets.json");
+  await button(page, "Dismiss storage notice").click();
+  await button(page, "Configuration").click();
+  await button(page, "Anvil").click();
+  await page.getByLabel("Custom title", { exact: true }).fill("Prompt settings");
+  await expect(notice(page)).toContainText("prompt-config.yml");
 });
 
 test("reading the policy leaves editor storage and pairing alone", async ({ page }) => {

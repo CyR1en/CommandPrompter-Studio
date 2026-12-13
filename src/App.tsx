@@ -15,7 +15,7 @@ import { validate } from "./validation";
 import { PublishButton, ServerBadge } from "./live/ConnectionUi";
 import { ServerDialogs } from "./live/Review";
 import { useStudio } from "./live/useStudio";
-import { hasStoredConfig } from "./config/files";
+import { filenames, hasStoredConfig, type Filename } from "./config/files";
 import { LocalPreview, type LocalSettings } from "./preview/Session";
 
 type Panel =
@@ -84,16 +84,23 @@ export default function App({ invitation }: { invitation?: string }) {
   }
   const local = useWorkspace();
   const remote = useWorkspace(false);
-  const [configSaved, setConfigSaved] = useState(true);
-  const saved = local.saved && configSaved;
+  const [configSaves, setConfigSaves] = useState<Record<Filename, boolean>>();
+  const unsaved = useMemo(() => {
+    const files: string[] = filenames.filter((name) => configSaves?.[name] === false);
+    if (!local.saved) files.unshift("presets.json");
+    return files;
+  }, [local.saved, configSaves]);
   const [showNotice, setShowNotice] = useState(showStorageNotice);
-  const [warningDismissed, setWarningDismissed] = useState(false);
+  const [dismissedWarnings, setDismissedWarnings] = useState<string[]>([]);
+  // A dismissal only covers the current failure of the files listed in the warning.
   useEffect(() => {
-    if (saved) setWarningDismissed(false);
-  }, [saved]);
+    setDismissedWarnings((files) =>
+      files.length ? files.filter((name) => unsaved.includes(name)) : files,
+    );
+  }, [unsaved]);
   function dismissNotice() {
-    if (!saved) {
-      setWarningDismissed(true);
+    if (unsaved.length) {
+      setDismissedWarnings(unsaved);
       return;
     }
     setShowNotice(false);
@@ -249,15 +256,16 @@ export default function App({ invitation }: { invitation?: string }) {
   });
   const shared = { ws, copy, remove, picked, problems };
   const list = { ...shared, search, query, filter, create, shortcuts, changed };
-  const storageNotice = (saved ? showNotice : !warningDismissed) && (
+  const showStorageMessage = unsaved.length
+    ? unsaved.some((name) => !dismissedWarnings.includes(name))
+    : showNotice;
+  const storageNotice = showStorageMessage && (
     <aside className="storage-notice" aria-label="Browser storage">
       <HardDrive size={16} />
-      <p role={saved ? undefined : "alert"}>
-        {saved
-          ? "Studio automatically saves local presets and settings in this browser."
-          : local.saved
-            ? "Studio couldn’t save all settings. Export both YAML files before leaving."
-            : "Browser storage is unavailable. Export your work before leaving."}{" "}
+      <p role={unsaved.length ? "alert" : undefined}>
+        {unsaved.length
+          ? `Automatic saving is unavailable for ${unsaved.join(", ")}. Export your work before leaving.`
+          : "Studio automatically saves local presets and settings in this browser."}{" "}
         <a href="/legal/#storage" target="_blank" rel="noopener noreferrer">
           Learn more<span className="sr-only"> about browser storage (opens in a new tab)</span>
         </a>
@@ -279,7 +287,7 @@ export default function App({ invitation }: { invitation?: string }) {
           <ConfigStudio
             visible={configuring}
             storageNotice={storageNotice}
-            onSaved={setConfigSaved}
+            onSaveStatus={setConfigSaves}
             onSettings={setSettings}
             switchWorkspace={switchWorkspace}
             copy={copy}
