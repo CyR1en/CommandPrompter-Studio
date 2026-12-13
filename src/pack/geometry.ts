@@ -135,9 +135,15 @@ export function cubeFaces(parent: string) {
 
 export const size = 64;
 type Pixels = Pick<ImageData, "width" | "height" | "data">;
-type Fragment = { depth: number; alpha: number; r: number; g: number; b: number };
+type Fragment = { depth: number; order: number; alpha: number; r: number; g: number; b: number };
 
-function composite(output: Uint8ClampedArray, offset: number, depth: number, layers: Fragment[]) {
+function composite(
+  output: Uint8ClampedArray,
+  offset: number,
+  depth: number,
+  opaqueOrder: number,
+  layers: Fragment[],
+) {
   // The base pixel is either opaque or untouched. Accumulate premultiplied colors
   // and only convert back to straight RGBA when writing the final pixel.
   let r = output[offset],
@@ -146,7 +152,8 @@ function composite(output: Uint8ClampedArray, offset: number, depth: number, lay
     a = output[offset + 3] / 255;
   layers.sort((left, right) => left.depth - right.depth);
   for (const layer of layers) {
-    if (layer.depth < depth) continue;
+    // At equal depth a later opaque face covers earlier decals on the same plane.
+    if (layer.depth < depth || (layer.depth === depth && layer.order < opaqueOrder)) continue;
     const keep = 1 - layer.alpha;
     r = layer.r * layer.alpha + r * keep;
     g = layer.g * layer.alpha + g * keep;
@@ -176,9 +183,10 @@ export function rasterize(
   // Process one scanline at a time. Even dense stacks of transparent faces only
   // retain fragments for a single row, and opaque pixels need no fragment lists.
   const depth = new Float64Array(size);
+  const opaqueOrder = new Int32Array(size);
   const fragments = Array.from({ length: size }, (): Fragment[] => []);
   const rows = Array.from({ length: size }, (): ((py: number) => void)[] => []);
-  for (const face of faces) {
+  for (const [order, face] of faces.entries()) {
     const image = images.get(face.texture);
     if (!image) continue;
     const [[x, y, z], b, c] = face.plane.map(project);
@@ -220,9 +228,10 @@ export function rasterize(
           g = image.data[source + 1] * light,
           b = image.data[source + 2] * light;
         if (alpha < 255) {
-          fragments[px].push({ depth: d, alpha: alpha / 255, r, g, b });
+          fragments[px].push({ depth: d, order, alpha: alpha / 255, r, g, b });
         } else {
           depth[px] = d;
+          opaqueOrder[px] = order;
           const offset = 4 * (py * size + px);
           output[offset] = r;
           output[offset + 1] = g;
@@ -235,10 +244,11 @@ export function rasterize(
   }
   for (const [py, row] of rows.entries()) {
     depth.fill(-Infinity);
+    opaqueOrder.fill(-1);
     for (const scan of row) scan(py);
     for (const [px, layers] of fragments.entries()) {
       if (!layers.length) continue;
-      composite(output, 4 * (py * size + px), depth[px], layers);
+      composite(output, 4 * (py * size + px), depth[px], opaqueOrder[px], layers);
       layers.length = 0;
     }
   }

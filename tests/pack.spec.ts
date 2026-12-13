@@ -14,13 +14,17 @@ const tick = model("test:item/tick");
 const green = [17, 202, 74],
   blue = [12, 64, 235];
 
-async function testPack(name = "sample.zip", color = green) {
+async function solidTexture(color: number[]) {
   const [r, g, b] = color;
-  const texture = await sharp({
+  return sharp({
     create: { width: 16, height: 16, channels: 4, background: { r, g, b, alpha: 1 } },
   })
     .png()
     .toBuffer();
+}
+
+async function testPack(name = "sample.zip", color = green) {
+  const texture = await solidTexture(color);
   const buffer = Buffer.from(
     zipSync({
       "pack.mcmeta": json({ pack: { min_format: 84, max_format: 84, description: "Example pack" } }),
@@ -349,6 +353,60 @@ test("dropping a ZIP updates repeated filler slots and shares their texture unti
   await expect(panes).toHaveCount(0);
   await expect.poll(renderWorkers).toBe(0);
   await expect(field(page, "Filler model")).toHaveValue("test:ui/block");
+});
+
+test("a stalled thumbnail times out without losing the current results or rendering obsolete ones", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const files: Record<string, Uint8Array> = {
+    "assets/test/textures/item/tick.png": await solidTexture(green),
+  };
+  for (const name of ["a_live", "b_old", "c_live", "d_old"]) {
+    files["assets/test/items/" + name + ".json"] = json({ model: model("test:item/" + name) });
+    files["assets/test/models/item/" + name + ".json"] = json({
+      parent: "minecraft:block/cube_all",
+      textures: { all: "test:item/tick" },
+    });
+  }
+  await button(page, "Resource pack").click();
+  await packInput(page).setInputFiles({
+    name: "queue.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(zipSync(files)),
+  });
+  await expect(page.locator(".pack-name")).toContainText("queue.zip");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Input item/ }).click();
+  // Stall the first model only. All subsequent messages go to real render workers.
+  const counts = await page.evaluateHandle(() => {
+    const workers = new Set<Worker>();
+    const state = { jobs: 0, workers: 0 };
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message) {
+      if (Array.isArray(message?.faces)) {
+        state.workers = workers.add(this).size;
+        if (++state.jobs === 1) return;
+      }
+      post.call(this, message);
+    };
+    return state;
+  });
+  await button(page, "Browse item models").click();
+  const icons = page.locator(".pack-choices img");
+  await expect(icons).toHaveCount(4);
+  const search = field(page, "Find an item model");
+  await search.fill("live");
+  await expect(icons).toHaveCount(2);
+  await page.clock.fastForward(30001);
+  await expect(button(page, "test:a_live").locator("img")).toHaveCount(0);
+  await expect(button(page, "test:c_live").locator("img")).toHaveJSProperty("naturalWidth", 64);
+  expect(await counts.jsonValue()).toEqual({ jobs: 2, workers: 2 });
+  // A new search retries the failed icon, requeues both dropped icons and reuses c_live.
+  await search.clear();
+  await expect(icons).toHaveCount(4);
+  await expect(icons.last()).toHaveJSProperty("naturalWidth", 64);
+  expect(await counts.jsonValue()).toEqual({ jobs: 5, workers: 2 });
 });
 
 test("a textured cube uses the GUI projection and retains all three shaded faces", async ({ page }) => {

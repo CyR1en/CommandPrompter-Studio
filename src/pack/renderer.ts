@@ -1,67 +1,84 @@
 import type { Geometry, TextureSource } from "./geometry";
 import type { Layer, Model } from "./models";
 
-type Job = {
-  source: Geometry | TextureSource;
-  resolve: (image: Blob) => void;
-  reject: (error: Error) => void;
-};
+type Key = Model | TextureSource;
+type Subscriber = (image: Blob | null) => void;
+type Job = { source: Geometry | TextureSource; subscribers: Set<Subscriber> };
 
-// One worker per active pack. Send only the next model so a full picker never
-// decodes all its textures simultaneously or copies all its faces in one tick.
+// The ordered map doubles as a queue and an index of work shared by visible slots.
 export function createRenderer() {
-  const cache = new WeakMap<Model | TextureSource, Promise<Blob>>();
-  const queue: Job[] = [];
+  const cache = new WeakMap<Key, Blob>();
+  const queue = new Map<Key, Job>();
+  let active: Job | undefined;
   let worker: Worker | undefined;
   let timer: number | undefined;
 
-  function stop() {
+  function clearActive(terminate: boolean) {
     clearTimeout(timer);
     if (worker) {
       worker.onmessage = worker.onmessageerror = worker.onerror = null;
-      worker.terminate();
-      worker = undefined;
+      if (terminate) {
+        worker.terminate();
+        worker = undefined;
+      }
     }
-    for (const job of queue) job.reject(new Error("Pack renderer stopped."));
-    queue.length = 0;
+    active = undefined;
+  }
+
+  function stop() {
+    clearActive(true);
+    queue.clear();
   }
 
   function next() {
-    if (!queue.length) return;
+    if (active) return;
+    const entry = queue.entries().next().value;
+    if (!entry) return;
+    const [key, job] = entry;
+    active = job;
+
+    function finish(image: Blob | null, restart = false) {
+      if (active !== job) return;
+      clearActive(restart);
+      queue.delete(key);
+      if (image) cache.set(key, image);
+      next();
+      for (const notify of job.subscribers) notify(image);
+    }
+
+    // Discard only the stalled worker. The remaining models haven't been sent yet.
+    const fail = () => finish(null, true);
     try {
-      if (!worker) {
-        worker = new Worker(new URL("./render.worker.ts", import.meta.url), { type: "module" });
-        worker.onerror = worker.onmessageerror = stop;
-        worker.onmessage = ({ data }: MessageEvent<Blob | null>) => {
-          clearTimeout(timer);
-          const job = queue.shift();
-          if (!job) return;
-          if (data) job.resolve(data);
-          else job.reject(new Error("Couldn’t render this item."));
-          next();
-        };
-      }
-      timer = window.setTimeout(stop, 30000);
-      worker.postMessage(queue[0].source);
+      worker ??= new Worker(new URL("./render.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<Blob | null>) => finish(data);
+      worker.onerror = worker.onmessageerror = fail;
+      timer = window.setTimeout(fail, 30000);
+      worker.postMessage(job.source);
     } catch {
-      stop();
+      // A synchronous failure on every job mustn't recurse through the entire queue.
+      queueMicrotask(fail);
     }
   }
 
-  function drawOnce(layer: Exclude<Layer, { kind: "atlas" }>) {
+  function drawOnce(layer: Exclude<Layer, { kind: "atlas" }>, notify: Subscriber) {
     const key = layer.kind === "geometry" ? layer.model : layer.image;
     const cached = cache.get(key);
-    if (cached) return cached;
-    const source = layer.kind === "geometry" ? layer.geometry : layer.image;
-    const result = new Promise<Blob>((resolve, reject) => {
-      queue.push({ source, resolve, reject });
-      if (queue.length === 1) next();
-    }).catch((error: unknown) => {
-      cache.delete(key);
-      throw error;
-    });
-    cache.set(key, result);
-    return result;
+    if (cached) {
+      notify(cached);
+      return;
+    }
+    let job = queue.get(key);
+    if (!job) {
+      const source = layer.kind === "geometry" ? layer.geometry : layer.image;
+      job = { source, subscribers: new Set() };
+      queue.set(key, job);
+    }
+    job.subscribers.add(notify);
+    next();
+    return () => {
+      job.subscribers.delete(notify);
+      if (!job.subscribers.size && job !== active && queue.get(key) === job) queue.delete(key);
+    };
   }
   return { drawOnce, stop };
 }

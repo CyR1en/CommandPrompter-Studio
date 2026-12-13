@@ -66,18 +66,14 @@ function Texture({
   useLayoutEffect(() => {
     const img = ref.current;
     if (!img) return;
+    if (layer.kind === "texture" && !layer.image.frame) return attach(img, layer.image.blob);
     let release: (() => void) | undefined;
-    let active = true;
-    function show(image: Blob) {
-      if (active && img) release = attach(img, image);
-    }
-    if (layer.kind === "texture" && !layer.image.frame) show(layer.image.blob);
-    else
-      void drawOnce(layer).then(show, () => {
-        if (active) failed();
-      });
+    const unsubscribe = drawOnce(layer, (image) => {
+      if (image) release = attach(img, image);
+      else failed();
+    });
     return () => {
-      active = false;
+      unsubscribe?.();
       release?.();
     };
   }, [layer, drawOnce]);

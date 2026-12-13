@@ -248,6 +248,11 @@ test("translucent faces blend by pixel depth over an opaque base or a transparen
   assert.deepEqual(pixel(middle, base, hidden, front), [128, 63, 64, 255]);
   assert.deepEqual(pixel(front, middle), [170, 0, 85, 192]);
   assert.deepEqual(pixel(middle), [0, 0, 255, 128]);
+  const decal = face("blue", 4);
+  assert.deepEqual(pixel(decal, base), [0, 255, 0, 255]);
+  assert.deepEqual(pixel(base, decal), [0, 127, 128, 255]);
+  assert.deepEqual(pixel(front, decal, base), [128, 127, 0, 255]);
+  assert.deepEqual(pixel(decal, base, decal), [0, 127, 128, 255]);
   const sloped = face("red", 12);
   sloped.plane[1][2] = 4;
   const crossing = rasterize([sloped, middle], undefined, images);
