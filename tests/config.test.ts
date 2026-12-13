@@ -72,6 +72,18 @@ test("visual changes preserve comments, extension keys, numeric spellings and st
   assert.deepEqual(inspect(typed).issues, []);
 });
 
+test("only stored sequences override command list defaults, including an explicit empty list", () => {
+  const path = "Ignored-Commands";
+  for (const source of ["{Ignored-Commands}", "Prompt-Timeout: 60"]) {
+    const config = inspect(readYaml(source));
+    assert.equal(config.hasStoredList(path), false);
+    assert.deepEqual(config.values(path), ["sampleCommand", "sampleCommand2"]);
+  }
+  const empty = inspect(readYaml("Ignored-Commands: []"));
+  assert.equal(empty.hasStoredList(path), true);
+  assert.deepEqual(empty.values(path), []);
+});
+
 test("adding, renaming and deleting dynamic keys works with dots and reserved JS property names", () => {
   const path = ["Input-Validation", "allow.me"];
   const withRule = editYaml(prompts, {
@@ -122,7 +134,9 @@ test("validation, field reads and preview aliases avoid per-entry scans of large
   for (const [i, name] of rules.entries()) {
     assert.equal(config.get(["Input-Validation", name, "Alias"]), "v" + i);
     assert.equal(config.get(["Input-Validation", name, "JS-Expression"]), "");
-    assert.deepEqual(general.values(["Permission-Attachment", "Permissions", name]), [name + ".use"]);
+    const path = ["Permission-Attachment", "Permissions", name];
+    assert.ok(general.hasStoredList(path));
+    assert.deepEqual(general.values(path), [name + ".use"]);
   }
   assert.deepEqual(
     localSettings(general, config)?.validators,

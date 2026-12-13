@@ -34,13 +34,13 @@ export function ListEditor({
       .map((s) => s.trim())
       .filter(Boolean);
     if (additions.length) {
-      if (ws.config.doc.hasIn(key)) ws.edit({ kind: "append", path, values: typed(additions) });
+      if (ws.config.hasStoredList(path)) ws.edit({ kind: "append", path, values: typed(additions) });
       else ws.edit({ kind: "set", path, value: typed([...entries, ...additions]) });
     }
     type("");
   }
   function remove(index: number) {
-    if (ws.config.doc.hasIn(key)) ws.edit({ kind: "remove", path: [...key, index] });
+    if (ws.config.hasStoredList(path)) ws.edit({ kind: "remove", path: [...key, index] });
     else ws.edit({ kind: "set", path, value: typed(entries.toSpliced(index, 1)) });
   }
   return (

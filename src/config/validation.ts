@@ -186,6 +186,8 @@ export function inspectConfig(config: YamlFile, defaults: YamlFile) {
     if (node !== undefined && !implicitNull(node)) return String(node);
     return String((typeof path === "string" ? defaults.doc.getIn(key) : undefined) ?? "");
   };
+  // A bare key such as {Ignored-Commands} exists but has no sequence to append to or remove from.
+  const hasStoredList = (path: Path) => isSeq(lookup(parts(path)));
   const values = (path: Path) => {
     const key = parts(path);
     const node = lookup(key) ?? (typeof path === "string" ? defaults.doc.getIn(key, true) : undefined);
@@ -254,6 +256,6 @@ export function inspectConfig(config: YamlFile, defaults: YamlFile) {
       "Use a different column for each button.",
     );
   }
-  return { ...config, defaults, get, values, issues, custom };
+  return { ...config, defaults, get, values, hasStoredList, issues, custom };
 }
 export type Config = ReturnType<typeof inspectConfig>;

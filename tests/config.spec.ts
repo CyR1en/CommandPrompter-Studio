@@ -237,6 +237,36 @@ test("search finds nested settings, the visual editor catches conflicts and the 
   await expect(button(page, "Steve")).toHaveCount(0);
 });
 
+test("bare YAML list keys can be edited from defaults without changing sibling lists", async ({
+  page,
+}, info) => {
+  await button(page, "Import").click();
+  await field(page, "Paste YAML").fill(
+    "{Ignored-Commands, Allowed-Commands-In-Prompt, Prompt-Timeout-Warnings}",
+  );
+  await button(page, "Replace config.yml").click();
+  await button(page, "Commands").click();
+  const ignored = page.locator('[id="config-Ignored-Commands"]');
+  const allowed = page.locator('[id="config-Allowed-Commands-In-Prompt"]');
+  await field(page, "Ignored commands").fill("help");
+  await field(page, "Ignored commands").press("Enter");
+  await expect(button(ignored, "Remove help")).toBeVisible();
+  await button(allowed, "Remove sampleCommand").click();
+  await expect(button(allowed, "Remove sampleCommand")).toHaveCount(0);
+  await button(page, "Undo").click();
+  await expect(button(allowed, "Remove sampleCommand")).toBeVisible();
+  await button(page, "Redo").click();
+  await button(page, "General").click();
+  await field(page, "Timeout warnings").fill("15");
+  await field(page, "Timeout warnings").press("Enter");
+  await button(page, "Export").click();
+  expect(parse((await download(page, info, "config.yml")).toString())).toEqual({
+    "Ignored-Commands": ["sampleCommand", "sampleCommand2", "help"],
+    "Allowed-Commands-In-Prompt": ["sampleCommand2"],
+    "Prompt-Timeout-Warnings": [15],
+  });
+});
+
 test("pasting a list respects selections and the insertion point", async ({ page }, info) => {
   const warnings = field(page, "Timeout warnings");
   const source = field(page, "Prompt prefix");
