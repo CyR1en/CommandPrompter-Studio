@@ -1,0 +1,274 @@
+# Prompts
+# Configuration
+
+# PlayerUI formatting
+PlayerUI:
+  # If not empty, overrides the inline PlayerUI inventory title (supports PlaceholderAPI).
+  Custom-Title: ''
+  # The display name format for the player heads
+  Skull-Name-Format: '&6%s'
+  Skull-Custom-Model-Data: 0
+  # Optional item_model key (e.g. mypack:ui/head); leave empty to disable (do not use '0').
+  # Overrides player skin rendering unless the custom model delegates to minecraft:head.
+  Skull-Item-Model: ''
+  # the size of the UI (multiple of 9, between 18-54)
+  Size: 54
+  # Size for the head cache
+  Cache-Size: 256
+  # Delay in ticks after the player joins before their head gets cached
+  Cache-Delay: 1
+  Previous:
+    Item: Feather
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:ui/prev); leave empty to disable (do not use '0').
+    Item-Model: ''
+    Column: 3
+    Text: '&7◀◀ Previous'
+  Next:
+    Item: Feather
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:ui/next); leave empty to disable (do not use '0').
+    Item-Model: ''
+    Column: 7
+    Text: Next ▶▶
+  Cancel:
+    Item: Barrier
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:ui/cancel); leave empty to disable (do not use '0').
+    Item-Model: ''
+    Column: 5
+    Text: '&7Cancel ✘'
+  Search:
+    Item: Name_Tag
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:ui/search); leave empty to disable (do not use '0').
+    Item-Model: ''
+    Column: 9
+    Text: '&6Search ⌕'
+    AnvilItem:
+      Title: '&6&lPlayer Search'
+      Material: PAPER
+      CustomModelData: 0
+      # Optional item_model key (e.g. mypack:ui/search_input); leave empty to disable (do not use '0').
+      ItemModel: ''
+      Text: '&6Enter Player Name'
+    ResultItem:
+      Material: PAPER
+      # Hide tooltips of item (1.21.2 OR ABOVE)
+      HideTooltips: false
+      CustomModelData: 0
+      # Optional item_model key (e.g. mypack:ui/search_result); leave empty to disable (do not use '0').
+      ItemModel: ''
+      # Do you want the item enchanted?
+      Enchanted: false
+    CancelItem:
+      Material: BARRIER
+      Text: '&cCancel'
+      # Hide tooltips of item (1.21.2 OR ABOVE)
+      HideTooltips: false
+      CustomModelData: 0
+      # Optional item_model key (e.g. mypack:ui/search_cancel); leave empty to disable (do not use '0').
+      ItemModel: ''
+      # Do you want the item enchanted?
+      Enchanted: false
+      HoverText: '&cClick to Cancel'
+  # Should the player heads be sorted?
+  Sorted: false
+  # Message to be displayed when the head cache is empty
+  Empty-Message: '&cNo players found!'
+  # Optional item_model key for the empty-state item; leave empty to disable (do not use '0').
+  Empty-Item-Model: ''
+  Filter-Format:
+    World: '&6𑁍 %s'
+    Radial: '&cᯤ %s'
+
+# AnvilUI formatting
+AnvilGUI:
+  # Show the first line of the prompt (if with {br}) as title of Anvil GUI
+  Enable-Title: true
+  # If title is enabled, and if custom title is not empty, use this instead
+  Custom-Title: ''
+  # Initial rename text and input item name; empty uses the inline prompt text.
+  # Legacy YAML alias: exactly BLANK also means empty (case-sensitive).
+  # Other strings are unchanged; JSON preset prompt_text uses literal text.
+  Prompt-Message: ''
+  # Show a cancel item on the right slot input slot.
+  Enable-Cancel-Item: false
+  # The Left item to place on the Anvil GUI
+  Item:
+    Material: Paper
+    # Durability damage; use 1 with IRON_SWORD and an IRON_INGOT cancel item for Bedrock
+    Damage: 0
+    HoverText: ''
+    # Hide tooltips of item (1.21.2 OR ABOVE)
+    HideTooltips: false
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:anvil/input); leave empty to disable (do not use '0').
+    Item-Model: ''
+    # Do you want the item enchanted?
+    Enchanted: false
+  # The Result item to place on the Anvil GUI
+  ResultItem:
+    Material: Paper
+    # Hide tooltips of item (1.21.2 OR ABOVE)
+    HideTooltips: false
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:anvil/result); leave empty to disable (do not use '0').
+    Item-Model: ''
+    # Do you want the item enchanted?
+    Enchanted: false
+  # The Cancel item to place on the Anvil GUI
+  CancelItem:
+    Material: Barrier
+    Text: '&cCancel'
+    # Hide tooltips of item (1.21.2 OR ABOVE)
+    HideTooltips: false
+    Custom-Model-Data: 0
+    # Optional item_model key (e.g. mypack:anvil/cancel); leave empty to disable (do not use '0').
+    Item-Model: ''
+    # Do you want the item enchanted?
+    Enchanted: false
+    HoverText: '&cClick to Cancel'
+
+# Text Prompt Config
+# Chat prompts are not meant for secrets such as passwords.
+TextPrompt:
+  # Enable clickable cancel
+  Clickable-Cancel: true
+  # Clickable text message
+  Cancel-Message: '&7[&c&l✘&7]'
+  # Message to show when a player hovers over the clickable cancel message.
+  Cancel-Hover-Message: '&7Click here to cancel command completion'
+  # Priority of the built-in chat listener that reads prompt answers.
+  # Available Priority - LOWEST, LOW, NORMAL, HIGH, HIGHEST, MONITOR
+  # Not used when CarbonChat is hooked: the answer is then always taken at
+  # CarbonChat's earliest priority, which keeps it away from other subscribers.
+  Response-Listener-Priority: LOWEST
+
+# Sign UI Settings
+SignUI:
+  # Which line should the answer be read from.
+  # Valid locations - top, top-aggregate, bottom, bottom-aggregate
+  Input-Field-Location: bottom
+  Material: OAK_SIGN
+
+# Dialog UI Settings
+# Used by the <d:...> prompt tag.
+# No filter / unknown filter -> text field (single-line or multi-line).
+# Available kinds
+#   <d:num[a,b]:Display>, <d:num[a,b,s]:Display>, <d:num[a,b,s,i]:Display>
+#   <d:choice[opt1,opt2,...]:Display> - single-select dropdown
+# Compound form split sub-tags with ' && ' inside a single <d:...> block
+#   <d:choice[set,add]:Sub && d:num[0,24]:Value>
+#   renders ONE dialog with TWO input rows; block-level flags (-ds, -iv:alias, ...)
+#   apply to the whole block. Add -field-iv:alias on a row for an additional check.
+DialogUI:
+  # the dialog window title.
+  Title: Prompt
+  # submit / dismiss button label+tooltip.
+  Confirm-Button:
+    Label: <green>Confirm</green>
+    Tooltip: Confirm this action
+  # submit / dismiss button label+tooltip.
+  Cancel-Button:
+    Label: <red>Cancel</red>
+    Tooltip: Cancel this action
+  Defaults:
+    Text:
+      # max chars for text input.
+      MaxLength: 256
+      # allow multi-line text input.
+      Multiline: false
+      # line cap when multiline is true.
+      MultilineMaxLines: 4
+      # Default width of text inputs in pixels (1-1024).
+      Width: 200
+    Choice:
+      # Default options for the <d:choice[...]:...> form when no
+      # explicit list is provided. Comma-separated. Empty by default.
+      Default-Options: ''
+    Number:
+      # defaults for the <d:num...> variant.
+      # A slider starts at (min + max) / 2 unless the tag sets an initial
+      # value: <d:num[a,b,s,i]:Display>.
+      Min: 0.0
+      Max: 100.0
+      Step: 1.0
+    Tab:
+      # threshold for the <d:tab:Display> form. When the
+      # completion count is at or below this number, the dialog shows a button
+      # grid. Larger lists use this many suggestions per searchable page.
+      MaxButtons: 5
+
+# Confirmation UI Settings
+ConfirmationUI:
+  # Default confirmation presentation mode: gui, dialog, chat
+  # Bedrock players get the GUI before chat even in chat mode, because they
+  # cannot click chat buttons.
+  Default-Mode: gui
+  GUI:
+    # Title for GUI confirmation screen
+    Title: '&8Confirm Action'
+    Confirm-Item:
+      Material: LIME_CONCRETE
+      Name: '&aConfirm'
+      Slot: 11
+      # Optional item_model key (e.g. mypack:confirm/yes); leave empty to disable (do not use '0').
+      Item-Model: ''
+    Cancel-Item:
+      Material: RED_CONCRETE
+      Name: '&cCancel'
+      Slot: 15
+      # Optional item_model key (e.g. mypack:confirm/no); leave empty to disable (do not use '0').
+      Item-Model: ''
+    Info-Item:
+      Material: PAPER
+      Name: '&eInformation'
+      Slot: 13
+      # Optional item_model key (e.g. mypack:confirm/info); leave empty to disable (do not use '0').
+      Item-Model: ''
+    Filler-Item:
+      # Optional item_model key for filler panes; leave empty to disable (do not use '0').
+      Item-Model: ''
+  Default-Confirm-Label: '&aConfirm'
+  Default-Cancel-Label: '&cCancel'
+  Sound: ''
+
+# Item Selector UI Settings
+ItemUI:
+  Cancel:
+    # Optional item_model key for the cancel button; leave empty to disable (do not use '0').
+    Item-Model: ''
+  Previous:
+    # Optional item_model key for the previous-page button; leave empty to disable (do not use '0').
+    Item-Model: ''
+  Next:
+    # Optional item_model key for the next-page button; leave empty to disable (do not use '0').
+    Item-Model: ''
+  Info:
+    # Optional item_model key for the info item; leave empty to disable (do not use '0').
+    Item-Model: ''
+  Page-Info:
+    # Optional item_model key for the page-info item; leave empty to disable (do not use '0').
+    Item-Model: ''
+  Filler:
+    # Optional item_model key for filler and divider panes; leave empty to disable (do not use '0').
+    Item-Model: ''
+  Empty:
+    # Optional item_model key for the empty-catalog item; leave empty to disable (do not use '0').
+    Item-Model: ''
+
+# Input Validation
+Input-Validation:
+  Integer-Sample:
+    # The alias of the input validation
+    Alias: is
+    # Regex to use for the input validation
+    Regex: ^\d+
+    Err-Message: '&cPlease enter a valid integer!'
+  Alpha-Sample:
+    # The alias of the input validation
+    Alias: ss
+    # Regex to use for the input validation
+    Regex: '[A-Za-z ]+'
+    Err-Message: '&cInput must only consist letters of the alphabet!'

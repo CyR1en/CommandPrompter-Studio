@@ -3,7 +3,7 @@
 # The editor and its Docker image build independently of this checkout.
 set -euo pipefail
 if (( $# < 2 )); then
-  echo "Usage: $0 <plugin checkout> <presets.json> [more JSON files...]" >&2
+  echo "Usage: $0 <plugin checkout> <presets.json / config.yml / prompt-config.yml> [more files...]" >&2
   exit 2
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,7 +19,7 @@ for module in prompt-core prompt-ui-api prompt-paper; do
   fi
   classes+=("$folder")
 done
-for dependency in io.papermc.paper/paper-api/26.1.2.build.74-stable com.google.code.gson/gson/2.13.2 com.google.guava/guava/33.5.0-jre net.kyori; do
+for dependency in io.papermc.paper/paper-api/26.1.2.build.74-stable com.google.code.gson/gson/2.13.2 com.google.guava/guava/33.5.0-jre net.kyori org.yaml/snakeyaml/2.0; do
   if [[ ! -d $cache/$dependency ]]; then
     echo "Missing $dependency in the local Gradle cache." >&2
     exit 1
