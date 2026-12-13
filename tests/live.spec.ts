@@ -9,6 +9,64 @@ const field = (page: Page, name: string) => page.getByLabel(name, { exact: true 
 const modal = (page: Page) => page.getByRole("dialog");
 const local = (page: Page) => page.evaluate(() => localStorage.getItem("cmdp.studio.v1"));
 
+async function agreeAndContinue(page: Page) {
+  const terms = modal(page).getByRole("checkbox", { name: "I agree to the Terms of Service" });
+  await expect(terms).not.toBeChecked();
+  await expect(button(page, "Continue")).toBeDisabled();
+  await terms.check();
+  await button(page, "Continue").click();
+}
+
+test("opening, changing or pasting an invitation waits for agreement before contacting the relay", async ({
+  page,
+}) => {
+  let connections = 0;
+  await page.routeWebSocket("**/live/v1/browser", (socket) => {
+    connections++;
+    socket.onMessage(() => socket.close({ code: 4404 }));
+  });
+  const token = "a".repeat(32);
+  const terms = modal(page).getByRole("checkbox", { name: "I agree to the Terms of Service" });
+  await page.goto("/#live=" + token);
+  await expect(page).toHaveURL("/");
+  await expect(modal(page)).toContainText("one-time link is ready");
+  await expect(modal(page)).not.toContainText(token);
+  await expect(button(page, "Continue")).toBeDisabled();
+  const opened = page.waitForEvent("popup");
+  await modal(page)
+    .getByRole("link", { name: /Terms of Service/ })
+    .click();
+  const policy = await opened;
+  await expect(policy).toHaveURL("/legal/#terms");
+  expect(await policy.evaluate(() => document.referrer)).toBe("");
+  await policy.close();
+  await expect(terms).not.toBeChecked();
+  await terms.check();
+  await expect(button(page, "Continue")).toBeEnabled();
+  await button(page, "Cancel").click();
+  await expect(modal(page)).toHaveCount(0);
+  expect(connections).toBe(0);
+
+  await page.evaluate((token) => {
+    location.hash = "live=" + token;
+  }, token);
+  await expect(terms).toBeVisible();
+  await expect(page).toHaveURL("/");
+  expect(connections).toBe(0);
+  await agreeAndContinue(page);
+  await expect(modal(page).getByRole("alert")).toContainText("already used");
+  expect(connections).toBe(1);
+  const pasted = field(page, "Paste the one-time link");
+  await pasted.fill(page.url() + "#live=" + token);
+  await pasted.press("Enter");
+  await expect(button(page, "Continue")).toBeDisabled();
+  expect(connections).toBe(1);
+  await agreeAndContinue(page);
+  await expect.poll(() => connections).toBe(2);
+  await expect(terms).not.toBeChecked();
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(token);
+});
+
 test("connect guide rejects foreign links and fits narrow touch screens", async ({ page }) => {
   let connections = 0;
   page.on("websocket", () => connections++);
@@ -28,7 +86,7 @@ test("connect guide rejects foreign links and fits narrow touch screens", async 
   }
   await button(page, "Connect server").click();
   await field(page, "Paste the one-time link").fill("https://other.example/#live=" + "a".repeat(32));
-  await button(page, "Continue").click();
+  await agreeAndContinue(page);
   await expect(modal(page).getByRole("alert")).toContainText("complete link");
   expect(connections).toBe(0);
   await button(page, "Cancel").click();
@@ -88,13 +146,14 @@ test.describe("isolated live server", () => {
       const link = await paper.invite();
       await button(page, "Connect server").click();
       await field(page, "Paste the one-time link").fill(link);
-      await button(page, "Continue").click();
+      await agreeAndContinue(page);
       await confirm();
       await expect(button(page, "Select reason_prompt")).toBeVisible();
       await expect(button(page, "In sync")).toBeVisible();
       expect(await local(page)).toEqual(localWork);
       const used = await context.newPage();
       await used.goto(link);
+      await agreeAndContinue(used);
       await expect(modal(used)).toContainText("already used");
       expect(new URL(used.url()).hash).toBe("");
       await used.close();
@@ -240,7 +299,7 @@ test.describe("isolated live server", () => {
       expect(await local(page)).toBe(localWork);
       await button(page, "Reconnect").click();
       await field(page, "Paste the one-time link").fill(await paper.invite());
-      await button(page, "Continue").click();
+      await agreeAndContinue(page);
       await confirm();
       await expect(field(page, "Window title")).toHaveValue("After reconnect");
       await button(page, "Server connection").click();
@@ -258,6 +317,7 @@ test.describe("isolated live server", () => {
       const sample = field(page, "Sample chat answer");
       await sample.fill("Local sample");
       await page.goto(await paper.invite());
+      await agreeAndContinue(page);
       await confirm();
       await expect(sample).toHaveValue("");
       await sample.fill("Server sample");

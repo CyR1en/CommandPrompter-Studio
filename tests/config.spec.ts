@@ -386,6 +386,9 @@ test("mobile configuration switcher, drawer, YAML actions and both downloads sta
     await expect(button(page, "Apply YAML")).toBeInViewport({ ratio: 1 });
   }
   await page.setViewportSize({ width: 320, height: 640 });
+  await expect(button(page, "Apply YAML")).toBeInViewport({ ratio: 1 });
+  await button(page, "Dismiss storage notice").click();
+  await expect(button(page, "Apply YAML")).toBeInViewport({ ratio: 1 });
   await button(page, "Back to visual").click();
   await expect(field(page, "Custom title")).toHaveValue("Mobile");
   await button(page, "Export").click();

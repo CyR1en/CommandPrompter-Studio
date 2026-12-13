@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
@@ -27,6 +27,7 @@ import "./config.css";
 
 type Props = {
   visible: boolean;
+  storageNotice: ReactNode;
   onSettings: (settings: LocalSettings | undefined) => void;
   switchWorkspace: () => void;
   report: (message: string, error?: boolean) => void;
@@ -43,7 +44,14 @@ function initialSection() {
   }
 }
 
-export default function ConfigStudio({ visible, onSettings, switchWorkspace, report, copy }: Props) {
+export default function ConfigStudio({
+  visible,
+  storageNotice,
+  onSettings,
+  switchWorkspace,
+  report,
+  copy,
+}: Props) {
   const files = useConfig(report);
   const general = files["config.yml"].config;
   const prompts = files["prompt-config.yml"].config;
@@ -185,6 +193,7 @@ export default function ConfigStudio({ visible, onSettings, switchWorkspace, rep
           </Menu.Item>
         }
       />
+      {storageNotice}
       <div className="config-workbench">
         {!narrow ? (
           <div className="sidebar" inert={dirty}>

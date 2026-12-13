@@ -41,7 +41,7 @@ Use a CommandPrompterPaper build that includes [Studio support](https://github.c
 
 The plugin makes an outbound connection when you ask for a link. You can leave RCON disabled and your firewall unchanged if it allows outbound HTTPS and WebSockets.
 
-1. Run `cmdp studio` in your own server console. Open the one-time link within two minutes or paste it under **Connect server**. Use only a Studio site you trust.
+1. Run `cmdp studio` in your own server console. Open the one-time link or paste it under **Connect server**. On a Studio site you trust, review the **Terms of Service**, check the agreement box and choose **Continue** within two minutes. You can cancel and keep editing locally.
 2. Run the approval command shown in your browser in the same console. The plugin sends the server file only after approval. Keep the code private. The console and publish review show the same eight-character server ID. This ID changes when the plugin restarts.
 3. Make your edits. The preview shows your draft. Under **Import**, choose **Selected preset** to bring in the last preset you were editing locally, or **Local library** to bring in all of them. **Merge into draft** updates matching IDs and keeps other presets. **Replace entire draft** starts over with the imported file. Both can be undone before publishing.
 4. Choose **Publish** or press **Ctrl/⌘ + S**. Check the before and after values and choose **Publish changes**. The plugin validates the file and updates the active presets without a full reload. For command or approval gate changes, compare the revision in the console with Studio and run the additional one-time command after verifying every action.
@@ -49,9 +49,11 @@ The plugin makes an outbound connection when you ask for a link. You can leave R
 
 If the file changes elsewhere, use **Compare server copy**. Independent edits are combined. If two edits affect the same preset, choose which to keep. **Update draft** only changes the copy in this tab. Review again before publishing.
 
-If you lose the connection, leave the tab open. Use **Reconnect** with a fresh link from the same server or export the draft. Check the server copy before retrying an interrupted publish. After a successful publish, **Restore previous draft** lets you review and publish the prior version. The plugin also keeps one on-disk backup at `plugins/CommandPrompterPaper/presets.before-studio.json`.
+If you lose the connection, leave the tab open. Use **Reconnect** with a fresh link from the same server or export the draft. Each new pairing asks for agreement again. Check the server copy before retrying an interrupted publish. After a successful publish, **Restore previous draft** lets you review and publish the prior version. The plugin also keeps one on-disk backup at `plugins/CommandPrompterPaper/presets.before-studio.json`.
 
 ### Local data
+
+The first-visit notice explains automatic saves. Dismissing it stores a preference in this browser and keeps automatic saving on. Local editing, imports and exports are available without accepting the pairing terms.
 
 Studio saves your local library, selected entry and each edited YAML file in the current browser for this site. Clearing site data removes those copies. The separate server draft, undo history, pending JSON or YAML edits, sample answers and custom screenshot live only in this tab. Export a file to keep a copy. Pairing needs no account, RCON password or plugin credential. Studio sends the proposed preset file to the paired plugin when you publish. Preview screenshots and sample inputs stay on your device. See the [connection design](LIVE.md) for trust assumptions and protocol details.
 
@@ -105,6 +107,16 @@ PAPER_SMOKE_EULA=true STUDIO_PLUGIN_JAR=../CommandPrompter/prompt-paper/build/li
   STUDIO_URL=http://127.0.0.1:8080 npx playwright test tests/live.spec.ts
 ```
 
+## Before publishing a Studio site
+
+Review [the legal page](legal/index.html) for your deployment. The editor and pairing dialog open it in a new tab. Share `/legal/#privacy` or `/legal/#terms` on your own host.
+
+- Set up and test incoming mail for `privacy@cyr1en.dev` before publishing the project site. If you host a separate instance, replace the operator, contact, domain and provider details with your own.
+- Check where the host, DNS and proxy providers process requests and how long they keep logs and backups. The relay’s in-memory limits do not determine host log retention.
+- Decide how to handle privacy requests and how long to keep messages and replies. Check the mail provider’s retention and backup settings too.
+- Confirm which laws apply, whether the operator’s public name is sufficient and the legal basis for processing. Check any browser storage consent requirements separately. The storage notice is informational. Agreement to the terms applies to each pairing attempt and Studio keeps no separate acceptance record.
+- Update the policy with confirmed practices and change the date when you revise the text.
+
 ## Deploy on the shared Caddy host
 
 From this repository on the host, run `scripts/deploy.sh`. The script builds and pins both images, validates Compose, installs `/opt/stacks/cmdp/compose.yml`, waits for container health and checks that Caddy can reach both services through Nginx. When the site configuration changes, it installs `/opt/stacks/caddy/sites/cmdp.caddy`, validates the complete configuration and reloads Caddy. Failed activation restores the preceding site and Compose file. This path uses the existing `proxy` network and exposes no host port. Redeployment can disconnect paired tabs. No volume or data migration is needed.
@@ -112,6 +124,7 @@ From this repository on the host, run `scripts/deploy.sh`. The script builds and
 ```sh
 docker compose -f /opt/stacks/cmdp/compose.yml ps
 curl --fail --head https://cmdp.cyr1en.dev/
+curl --fail --head https://cmdp.cyr1en.dev/legal/
 STUDIO_URL=https://cmdp.cyr1en.dev npm run test:e2e
 ```
 

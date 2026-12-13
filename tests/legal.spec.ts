@@ -1,0 +1,157 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ });
+const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
+
+test.describe("public legal page", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("both policies have shareable links that work without the editor", async ({ page, context }) => {
+    const response = await page.goto("/legal#privacy");
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL("/legal/#privacy");
+    await expect(page).toHaveTitle(/Privacy Policy and Terms of Service/);
+    await expect(page.getByRole("link", { name: "privacy@cyr1en.dev" })).toHaveAttribute(
+      "href",
+      "mailto:privacy@cyr1en.dev",
+    );
+    await expect(page.getByRole("heading", { name: "Privacy Policy" })).toBeInViewport();
+    const nav = page.getByRole("navigation", { name: "On this page" });
+    await nav.getByRole("link", { name: "Terms of Service" }).click();
+    await expect(page).toHaveURL("/legal/#terms");
+    await expect(page.getByRole("heading", { name: "Terms of Service" })).toBeInViewport();
+    const reader = await context.newPage();
+    await reader.goto(page.url());
+    await expect(reader.getByRole("heading", { name: "Terms of Service" })).toBeInViewport();
+    await reader.close();
+    await nav.getByRole("link", { name: "Privacy Policy" }).click();
+    await expect(page).toHaveURL("/legal/#privacy");
+    await expect(page.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/");
+  });
+});
+
+test("the storage notice allows editing and remembers dismissal across workspaces", async ({ page }) => {
+  await page.goto("/");
+  await expect(notice(page)).toBeInViewport();
+  await expect(notice(page).getByRole("link")).toHaveAttribute("href", "/legal/#storage");
+  await page.getByLabel("Window title", { exact: true }).fill("Local before dismissal");
+  await button(page, "Configuration").click();
+  await expect(notice(page)).toBeVisible();
+  await button(page, "Dismiss storage notice").press("Enter");
+  await expect(notice(page)).toHaveCount(0);
+  await button(page, "Presets").click();
+  await expect(notice(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("Local before dismissal");
+  await expect(notice(page)).toHaveCount(0);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(notice(page)).toBeVisible();
+});
+
+test("blocked storage leaves the notice dismissible and the editor usable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage blocked", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(notice(page)).toContainText("unavailable");
+  await button(page, "Dismiss storage notice").click();
+  await button(page, "Configuration").click();
+  await page.getByLabel("Prompt prefix", { exact: true }).fill("Still editable");
+  await expect(notice(page)).toHaveCount(0);
+  await expect(button(page, "Export")).toBeEnabled();
+});
+
+test("reading the policy leaves editor storage and pairing alone", async ({ page }) => {
+  const connections: string[] = [];
+  page.on("websocket", (socket) => connections.push(socket.url()));
+  await page.goto("/legal/#live=" + "a".repeat(32));
+  await expect(page.getByRole("heading", { name: "Privacy Policy" })).toBeVisible();
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+  expect(connections).toEqual([]);
+});
+
+test("workspace menu opens policies by keyboard without disturbing a draft", async ({ page }) => {
+  await page.goto("/");
+  await expect(legal(page)).toBeInViewport();
+  await button(page, "JSON").click();
+  const draft = page.getByLabel("Preset JSON", { exact: true });
+  await draft.fill('{"id":"unfinished"');
+  await expect(button(page, "Export")).toBeDisabled();
+  await button(page, "Workspace options").press("Enter");
+  await expect(page.getByRole("menuitem", { name: "New blank library" })).toHaveCount(0);
+  const privacy = page.getByRole("menuitem", { name: /Privacy Policy/ });
+  await expect(privacy).toHaveAttribute("href", "/legal/#privacy");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: /Terms of Service/ })).toBeFocused();
+  const opened = page.waitForEvent("popup");
+  await page.keyboard.press("Enter");
+  const policy = await opened;
+  await expect(policy).toHaveURL("/legal/#terms");
+  await expect(policy.getByRole("heading", { name: "Terms of Service" })).toBeInViewport();
+  expect(await policy.evaluate(() => window.opener === null)).toBe(true);
+  await policy.close();
+  await expect(draft).toContainText("unfinished");
+  await button(page, "Discard edits").click();
+  await button(page, "Configuration").click();
+  await expect(legal(page)).toBeInViewport();
+});
+
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
+
+  test("enlarged text keeps shared headings clear of the header", async ({ page }) => {
+    await page.goto("/legal/");
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = "200%";
+      await document.fonts.ready;
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.getByRole("navigation").getByRole("link", { name: "Terms of Service" }).tap();
+    const terms = page.getByRole("heading", { name: "Terms of Service" });
+    await expect(terms).toBeInViewport({ ratio: 1 });
+    const headerBottom = await page
+      .getByRole("banner")
+      .evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await terms.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+      headerBottom,
+    );
+  });
+
+  test("both drawers and the pairing dialog link to the legal page", async ({ page }) => {
+    await page.goto("/");
+    await expect(button(page, "Dismiss storage notice")).toBeInViewport({ ratio: 1 });
+    await button(page, "Browse presets").tap();
+    await expect(legal(page)).toBeInViewport();
+    await expect(legal(page)).toHaveAttribute("href", "/legal/");
+    await button(page, "Close presets").tap();
+    await button(page, "Connect server").tap();
+    await expect(page.getByRole("checkbox", { name: "I agree to the Terms of Service" })).toBeInViewport(
+      { ratio: 1 },
+    );
+    await expect(button(page, "Continue")).toBeInViewport({ ratio: 1 });
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("link", { name: /Pairing & privacy/ }).tap();
+    const policy = await opened;
+    await expect(policy).toHaveURL("/legal/#pairing");
+    await expect(policy.getByRole("heading", { name: "Server pairing" })).toBeInViewport();
+    for (const width of [280, 320, 390, 768]) {
+      await policy.setViewportSize({ width, height: 640 });
+      expect(await policy.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    }
+    await policy.close();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(button(page, "Continue")).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await button(page, "Cancel").tap();
+    await button(page, "Configuration").tap();
+    await button(page, "Browse settings").tap();
+    await expect(legal(page)).toBeInViewport();
+    await expect(legal(page)).toHaveAttribute("href", "/legal/");
+  });
+});

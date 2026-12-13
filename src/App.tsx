@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { Check, CircleAlert, FilePlus2, Plus, RotateCcw, Upload, X } from "lucide-react";
+import { Check, CircleAlert, FilePlus2, HardDrive, Plus, RotateCcw, Upload, X } from "lucide-react";
 import { downloadFile, StudioHeader, useNarrowLayout } from "./components/StudioHeader";
 import { Canvas, type CodeDraft } from "./components/Canvas";
 import { Confirm, ExportFile, ImportFile, NewPreset, Shortcuts } from "./components/Dialogs";
@@ -28,6 +28,15 @@ type Panel =
   | { remove: number }
   | { convert: Kind };
 const ConfigStudio = lazy(() => import("./config/ConfigStudio"));
+const noticeKey = "cmdp.studio.storageNoticeDismissed";
+
+function showStorageNotice() {
+  try {
+    return localStorage.getItem(noticeKey) !== "1";
+  } catch {
+    return true;
+  }
+}
 
 function initialWorkspace() {
   try {
@@ -75,6 +84,15 @@ export default function App({ invitation }: { invitation?: string }) {
   }
   const local = useWorkspace();
   const remote = useWorkspace(false);
+  const [showNotice, setShowNotice] = useState(showStorageNotice);
+  function dismissNotice() {
+    setShowNotice(false);
+    try {
+      localStorage.setItem(noticeKey, "1");
+    } catch {
+      // Keep the notice dismissed in this tab if storage is unavailable.
+    }
+  }
   const [panel, open] = useState<Panel | null>(null);
   const [sheet, drawer] = useState<false | "browse" | "search">(false);
   const [query, filter] = useState("");
@@ -221,12 +239,34 @@ export default function App({ invitation }: { invitation?: string }) {
   });
   const shared = { ws, copy, remove, picked, problems };
   const list = { ...shared, search, query, filter, create, shortcuts, changed };
+  const storageNotice = showNotice && (
+    <aside className="storage-notice" aria-label="Browser storage">
+      <HardDrive size={16} />
+      <p>
+        {local.saved
+          ? "Studio automatically saves local presets and settings in this browser."
+          : "Browser storage is unavailable. Export your work before leaving."}{" "}
+        <a href="/legal/#storage" target="_blank" rel="noopener noreferrer">
+          Learn more<span className="sr-only"> about browser storage (opens in a new tab)</span>
+        </a>
+      </p>
+      <button
+        type="button"
+        className="icon-button"
+        onClick={dismissNotice}
+        aria-label="Dismiss storage notice"
+      >
+        <X size={16} />
+      </button>
+    </aside>
+  );
   return (
     <Tooltip.Provider delayDuration={400} skipDelayDuration={150}>
       {openedConfig && (
         <Suspense fallback={configuring && <div className="loading">Opening configuration…</div>}>
           <ConfigStudio
             visible={configuring}
+            storageNotice={storageNotice}
             onSettings={setSettings}
             switchWorkspace={switchWorkspace}
             copy={copy}
@@ -259,6 +299,7 @@ export default function App({ invitation }: { invitation?: string }) {
               </>
             }
           />
+          {!serverMode && storageNotice}
           <div className="workbench">
             {!narrow ? (
               <div className="sidebar" inert={dirty}>

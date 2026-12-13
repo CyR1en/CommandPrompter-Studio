@@ -10,6 +10,8 @@ import {
   Layers,
   PanelLeft,
   Redo2,
+  ScrollText,
+  ShieldCheck,
   SlidersHorizontal,
   Undo2,
   Upload,
@@ -79,17 +81,34 @@ export function StudioHeader({
         </IconButton>
       )}
       <Menu.Root>
-        <Menu.Trigger type="button" className="brand" disabled={dirty} aria-label="Workspace options">
+        <Menu.Trigger type="button" className="brand" aria-label="Workspace options">
           <img src="/mark.svg" width={33} height={33} alt="" />
           <strong>CommandPrompter</strong>
           <ChevronDown size={14} />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className="popup menu" sideOffset={10} align="start" collisionPadding={10}>
-            {menu}
-            <Menu.Separator />
-            <Menu.Item className="menu-item" onSelect={shortcuts}>
-              <Keyboard /> Keyboard shortcuts
+            {!dirty && (
+              <>
+                {menu}
+                <Menu.Separator />
+                <Menu.Item className="menu-item" onSelect={shortcuts}>
+                  <Keyboard /> Keyboard shortcuts
+                </Menu.Item>
+                <Menu.Separator />
+              </>
+            )}
+            <Menu.Item asChild className="menu-item">
+              <a href="/legal/#privacy" target="_blank" rel="noopener noreferrer">
+                <ShieldCheck /> Privacy Policy
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </Menu.Item>
+            <Menu.Item asChild className="menu-item">
+              <a href="/legal/#terms" target="_blank" rel="noopener noreferrer">
+                <ScrollText /> Terms of Service
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
             </Menu.Item>
           </Menu.Content>
         </Menu.Portal>

@@ -163,6 +163,43 @@
 .modal.connection-modal {
   width: min(458px, calc(100vw - 26px));
 }
+.pairing-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  min-height: 34px;
+  font-size: 13px;
+  color: var(--mint);
+}
+.pairing-privacy:hover {
+  text-decoration: underline;
+}
+.pairing-agreement {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  margin-top: 14px;
+  font-size: 13.5px;
+}
+.pairing-agreement input {
+  flex: none;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mint);
+}
+.pairing-agreement input,
+.pairing-agreement label {
+  cursor: pointer;
+}
+.pairing-agreement a {
+  display: inline-block;
+}
+.connection-modal form .modal-footer {
+  margin-top: 14px;
+}
 .connection-modal .modal-header h2,
 .review-modal .modal-header h2 {
   letter-spacing: -0.5px;
@@ -660,6 +697,49 @@
   }
   .server-workspace .workspace-nav button > span {
     display: none;
+  }
+}
+@media (max-width: 380px) {
+  .pairing-privacy {
+    flex-basis: 100%;
+  }
+  .pair-art {
+    height: 80px;
+    margin-block: 10px;
+  }
+  .connection-modal form .modal-footer {
+    margin-top: 5px;
+  }
+  .pair-step,
+  .pairing-agreement {
+    margin-top: 10px;
+  }
+}
+@media (max-height: 620px) {
+  .connection-modal:has(.pair-step) .pair-art {
+    display: none;
+  }
+}
+@media (min-width: 560px) and (max-height: 480px) {
+  .pair-art {
+    display: none;
+  }
+  .modal.connection-modal:has(.pair-step) {
+    width: min(680px, calc(100vw - 30px));
+    padding: 14px 18px;
+  }
+  .connection-modal form:has(.pair-step) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+  .connection-modal form > :not(.pair-step) {
+    grid-column: 1 / -1;
+  }
+  .pair-step,
+  .pairing-agreement,
+  .connection-modal form .modal-footer {
+    margin-top: 7px;
   }
 }
 @media (max-width: 360px) {
