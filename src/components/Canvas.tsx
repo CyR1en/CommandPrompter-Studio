@@ -206,7 +206,7 @@ export function Canvas({
   const local = useContext(LocalPreview);
   const preview = useMemo(() => local?.preview(p), [local, p]);
   const prompt = preview?.prompt ?? p;
-  const referenceTag = reference(p, local?.delimiters);
+  const referenceTag = local === null ? null : reference(p, local?.delimiters);
   const resultItem = local?.resultItem ?? "paper";
   const [settings, change] = useState<Settings>({
     scene: "alpine",
@@ -460,8 +460,14 @@ export function Canvas({
           Preset tag
         </span>
         <div>
-          <code>{referenceTag}</code>
-          <CopyButton label="Copy preset tag" copy={() => copy(referenceTag, "Preset tag copied")} />
+          {referenceTag === null ? (
+            "Loading…"
+          ) : (
+            <>
+              <code>{referenceTag}</code>
+              <CopyButton label="Copy preset tag" copy={() => copy(referenceTag, "Preset tag copied")} />
+            </>
+          )}
         </div>
         {visual && (
           <button className="test-button" type="button" ref={testButton} onClick={() => expand("test")}>

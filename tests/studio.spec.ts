@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Locator, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
+import { storageKey } from "../src/config/files";
 import { templates } from "../src/templates";
 import { exportText, parseFile, serialize } from "../src/model";
 
@@ -774,6 +775,51 @@ test("type conversion preserves common behavior and undo restores the prior scre
   await expect(editor(page, "Timeout")).toHaveValue("25");
   await button(page, "Undo").click();
   await expect(editor(page, "Sample anvil answer")).toHaveValue("Excalibur");
+});
+
+test("preset tags wait for stored settings before either copy action is available", async ({ page }) => {
+  // Seed storage without opening Configuration so the browser can't reuse a cached module.
+  await page.evaluate(
+    (key) => localStorage.setItem(key, "Argument-Regex: '[.*?]'"),
+    storageKey("config.yml"),
+  );
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text: string) => sessionStorage.setItem("copied", text) },
+    });
+  });
+  const copied = () => page.evaluate(() => sessionStorage.getItem("copied"));
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/ConfigStudio[^/]*\.(js|tsx)(\?.*)?$/, async (route) => {
+    await pending;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const menu = page.getByRole("menuitem", { name: "Copy tag", exact: true });
+  try {
+    await expect(page.locator(".reference")).toBeVisible();
+    await expect(page.locator(".reference code")).toHaveCount(0);
+    await expect(button(page, "Copy preset tag")).toHaveCount(0);
+    await button(page, "Options for enter_reason").click();
+    await expect(menu).toBeDisabled();
+    expect(await copied()).toBeNull();
+  } finally {
+    release();
+  }
+  await expect(menu).toBeEnabled();
+  await menu.click();
+  expect(await copied()).toBe("[@enter_reason]");
+  await expect(page.locator(".reference code")).toHaveText("[@rename_item]");
+  await button(page, "Copy preset tag").click();
+  expect(await copied()).toBe("[@rename_item]");
+
+  await button(page, "Configuration").click();
+  await button(page, "Restore file defaults").click();
+  await button(page, "Restore defaults").click();
+  await button(page, "Presets").click();
+  await page.reload();
+  await expect(page.locator(".reference code")).toHaveText("<@rename_item>");
 });
 
 test("keyboard navigation and clipboard copy the actual preset tag", async ({

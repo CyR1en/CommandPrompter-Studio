@@ -237,6 +237,49 @@ test("search finds nested settings, the visual editor catches conflicts and the 
   await expect(button(page, "Steve")).toHaveCount(0);
 });
 
+test("pasting a list respects selections and the insertion point", async ({ page }, info) => {
+  const warnings = field(page, "Timeout warnings");
+  const source = field(page, "Prompt prefix");
+  async function paste(draft: string, start: number, end: number, text: string) {
+    // Use a real paste. Firefox discards clipboard data passed to a synthetic ClipboardEvent.
+    await source.fill(text);
+    await source.selectText();
+    await source.press("ControlOrMeta+c");
+    await warnings.fill(draft);
+    await warnings.evaluate(
+      (input: HTMLInputElement, { start, end }) => input.setSelectionRange(start, end),
+      { start, end },
+    );
+    await warnings.press("ControlOrMeta+v");
+    await expect(warnings).toHaveValue("");
+  }
+  await paste("1990", 1, 3, "2,3");
+  await expect(button(page, "Remove 12")).toBeVisible();
+  await paste("45", 1, 1, "8\n2");
+  await paste("9999", 0, 4, "6, 4");
+  await button(page, "Export").click();
+  const general = parse((await download(page, info, "config.yml")).toString());
+  expect(general["Prompt-Timeout-Warnings"]).toEqual([12, 30, 48, 25, 6, 4]);
+});
+
+test("collection errors stay with the right names and fields as validators change", async ({ page }) => {
+  await button(page, "Import").click();
+  await field(page, "Paste YAML").fill(
+    "Input-Validation:\n  rule.one: {}\n  rule.two: {Alias: v2, Regex: '.*'}\nscreen-mappings: {rule.one: INVALID}",
+  );
+  await button(page, "Replace prompt-config.yml").click();
+  await button(page, "Input validation").click();
+  const first = page.locator('[id="entry-rule.one"] .field-error');
+  const second = page.locator('[id="entry-rule.two"] .field-error');
+  await expect(first).toHaveText(["Enter an alias.", "Add a regex, expression or online player check."]);
+  await expect(second).toHaveCount(0);
+  await field(page, "rule.one alias").fill("v2");
+  await expect(first).toHaveCount(1);
+  await expect(second).toContainText("already uses");
+  await button(page, "Screen mappings").click();
+  await expect(first).toHaveText("Select a built-in screen.");
+});
+
 test("permission groups, mappings and validators support add, rename, check and remove", async ({
   page,
 }, info) => {
@@ -269,7 +312,9 @@ test("permission groups, mappings and validators support add, rename, check and 
   await expect(page.locator(".config-entry .field-error")).toContainText("already uses");
   await field(page, "Builder alias").fill("builder");
   await field(page, "Builder online player").click();
-  await field(page, "Builder expression").fill("1 + 1 === 2");
+  const expression = "// Keep the next line executable\n1 + 1 === 2";
+  await field(page, "Builder expression").fill(expression);
+  await expect(field(page, "Builder expression")).toHaveValue(expression);
   await field(page, "Search settings").fill("world.build");
   await field(page, "Search settings").press("Enter");
   await expect(field(page, "build.mod permissions")).toBeFocused();
@@ -287,7 +332,7 @@ test("permission groups, mappings and validators support add, rename, check and 
     Alias: "builder",
     Regex: "^[a-z]+$",
     "Online-Player": true,
-    "JS-Expression": "1 + 1 === 2",
+    "JS-Expression": expression,
   });
   for (const file of filenames) writeFileSync(info.outputPath(file), zip[file]);
 });

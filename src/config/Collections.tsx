@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { Choice, IconButton, Modal, Switch, TextField } from "../components/Controls";
 import { Confirm } from "../components/Dialogs";
 import { aliases, screenTypes, type Field } from "./fields";
 import { names, parts, type Path } from "./document";
-import { checked } from "./validation";
+import { checked, type Issue } from "./validation";
 import type { ConfigWorkspace } from "./useConfig";
 
 type Props = { ws: ConfigWorkspace; field: Field };
@@ -30,7 +30,7 @@ export function ListEditor({
   }
   function commit(source: string) {
     const additions = source
-      .split(warnings ? /[,\s]+/ : /[,\n]+/)
+      .split(warnings ? /[,\s]+/ : /[,\r\n]+/)
       .map((s) => s.trim())
       .filter(Boolean);
     if (additions.length) {
@@ -71,9 +71,14 @@ export function ListEditor({
           }}
           onPaste={(e) => {
             const pasted = e.clipboardData.getData("text");
-            if (!/[,\n]/.test(pasted)) return;
+            if (!/[,\r\n]/.test(pasted)) return;
             e.preventDefault();
-            commit(draft + pasted);
+            const { selectionStart, selectionEnd } = e.currentTarget;
+            commit(
+              draft.slice(0, selectionStart ?? draft.length) +
+                pasted +
+                draft.slice(selectionEnd ?? draft.length),
+            );
           }}
           onChange={(e) => type(e.target.value)}
         />
@@ -130,7 +135,7 @@ function Validator({ ws, name }: { ws: ConfigWorkspace; name: string }) {
         ariaLabel={name + " expression"}
         placeholder="Optional"
         mono
-        multiline={config.get(at("JS-Expression")).includes("\n")}
+        multiline
         {...input("JS-Expression")}
       />
     </div>
@@ -142,6 +147,16 @@ export function Collection({ ws, field }: Props) {
   const { config, edit } = ws;
   const path = parts(field.path);
   const entries = names(config.doc, path);
+  const issuesByName = useMemo(() => {
+    const groups = new Map<string, Issue[]>();
+    for (const issue of config.issues) {
+      if (issue.path !== field.path || issue.name === undefined) continue;
+      const group = groups.get(issue.name);
+      if (group) group.push(issue);
+      else groups.set(issue.name, [issue]);
+    }
+    return groups;
+  }, [config.issues, field.path]);
   const [action, open] = useState<Action>();
   const [name, type] = useState("");
   const label = field.kind === "mappings" ? "mapping" : field.kind === "groups" ? "group" : "validator";
@@ -195,7 +210,6 @@ export function Collection({ ws, field }: Props) {
       </div>
       {entries.map((key) => {
         const address = [...path, key];
-        const issues = config.issues.filter((issue) => issue.path === field.path && issue.name === key);
         return (
           <section
             className={"config-entry" + (field.kind === "mappings" ? " mapping" : "")}
@@ -232,7 +246,7 @@ export function Collection({ ws, field }: Props) {
                 onChange={(value) => edit({ kind: "set", path: address, value })}
               />
             )}
-            {issues.map((issue) => (
+            {issuesByName.get(key)?.map((issue) => (
               <small key={issue.message} className="field-error">
                 {issue.message}
               </small>

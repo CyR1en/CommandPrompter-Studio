@@ -45,6 +45,7 @@ export function EntryMenu({ ws, index, remove, copy, picked }: Actions) {
         <Menu.Content className="popup menu" align="end" sideOffset={5} collisionPadding={10}>
           <Menu.Item
             className="menu-item"
+            disabled={local === null}
             onSelect={() => copy(reference(p, local?.delimiters), "Preset tag copied")}
           >
             <Copy />

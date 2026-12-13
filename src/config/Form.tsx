@@ -47,6 +47,10 @@ function Language({ value, change }: { value: string; change: (value: string) =>
 function Input({ ws, field, label }: InputProps) {
   const { config, edit } = ws;
   const { path } = field;
+  if (field.kind === "commands" || field.kind === "warnings")
+    return <ListEditor ws={ws} label={field.label} path={path} warnings={field.kind === "warnings"} />;
+  if (field.kind === "groups" || field.kind === "validators" || field.kind === "mappings")
+    return <Collection ws={ws} field={field} />;
   const value = config.get(path);
   const set = (next: string | number | boolean) => edit({ kind: "set", path, value: next });
   switch (field.kind) {
@@ -104,13 +108,6 @@ function Input({ ws, field, label }: InputProps) {
           </span>
         </label>
       );
-    case "commands":
-    case "warnings":
-      return <ListEditor ws={ws} label={field.label} path={path} warnings={field.kind === "warnings"} />;
-    case "groups":
-    case "validators":
-    case "mappings":
-      return <Collection ws={ws} field={field} />;
     default:
       return (
         <TextField

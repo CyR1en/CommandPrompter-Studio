@@ -4,6 +4,7 @@ import {
   isNode,
   isScalar,
   isSeq,
+  LineCounter,
   parseDocument,
   Scalar,
   stringify,
@@ -46,11 +47,6 @@ export function names(doc: Document, path: Path) {
   return isMap(map) ? map.items.map(({ key }) => String(key)) : [];
 }
 
-export function list(doc: Document, path: Path) {
-  const seq = doc.getIn(parts(path), true);
-  return isSeq(seq) ? seq.items.map(String) : [];
-}
-
 // Locate keys in the parsed document, including quoted keys and reordered files.
 // CodeMirror counts CRLF as one line break, so pass a line rather than an offset.
 export function sectionLine(config: YamlFile, section: Section) {
@@ -67,15 +63,14 @@ export function sectionLine(config: YamlFile, section: Section) {
   }
 }
 
-function requireShape(doc: Document, path: Path, shape: "list" | "map" | "value") {
-  const node = doc.getIn(parts(path), true);
+function requireShape(node: unknown, path: string, shape: "list" | "map" | "value") {
   if (node === undefined) return;
   if (shape === "list" && isSeq(node) && node.items.every((v) => isScalar(v))) return;
   if (shape === "map" && isMap(node)) return;
   if (shape === "value" && isScalar(node)) return;
   const expected =
     shape === "list" ? "a list of values" : shape === "map" ? "a mapping" : "a single value";
-  throw new Error(parts(path).join(".") + " must be " + expected + ".");
+  throw new Error(path + " must be " + expected + ".");
 }
 
 export function readYaml(source: string, expected?: Filename): YamlFile {
@@ -83,7 +78,15 @@ export function readYaml(source: string, expected?: Filename): YamlFile {
   if (!source.trim()) throw new Error("Choose a file or paste YAML first.");
   // Keep the original spelling of text like 007 and on. CommandPrompter reads
   // text keys and converts each setting according to its own declared type.
-  const doc = parseDocument(source, { schema: "failsafe", stringKeys: true, resolveKnownTags: false });
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(source, {
+    schema: "failsafe",
+    stringKeys: true,
+    resolveKnownTags: false,
+    lineCounter,
+    // Check string keys in one pass below. The parser compares each key against every prior key.
+    uniqueKeys: false,
+  });
   const error = doc.errors[0] ?? doc.warnings[0];
   if (error) {
     const start = error.linePos?.[0];
@@ -101,6 +104,16 @@ export function readYaml(source: string, expected?: Filename): YamlFile {
       )
         throw new Error("Expand YAML anchors, aliases, tags and merge keys before editing.");
       if (path.length > 100) throw new Error("This YAML is nested too deeply.");
+      if (isMap(node)) {
+        const seen = new Set<string>();
+        for (const { key } of node.items) {
+          if (!isScalar(key) || !key.range) throw new Error("Use string keys in YAML mappings.");
+          const name = String(key);
+          if (seen.has(name))
+            throw new YamlSyntaxError("Map keys must be unique", lineCounter.linePos(key.range[0]));
+          seen.add(name);
+        }
+      }
     },
   });
   const entries = doc.contents.items;
@@ -112,27 +125,33 @@ export function readYaml(source: string, expected?: Filename): YamlFile {
   if (expected && file !== expected) throw new Error("These settings belong in " + file + ".");
   for (const { field } of fieldsFor(file)) {
     const path = parts(field.path);
-    for (let i = 1; i < path.length; i++) requireShape(doc, path.slice(0, i), "map");
+    for (let i = 1; i < path.length; i++) {
+      const parent = path.slice(0, i);
+      requireShape(doc.getIn(parent, true), parent.join("."), "map");
+    }
+    const node = doc.getIn(path, true);
     switch (field.kind) {
       case "validators":
       case "mappings":
       case "groups":
-        requireShape(doc, path, "map");
-        for (const name of names(doc, path)) {
-          const entry = [...path, name];
+        requireShape(node, field.path, "map");
+        if (!isMap(node)) break;
+        for (const { key, value } of node.items) {
+          const entry = field.path + "." + key;
           if (field.kind === "validators") {
-            requireShape(doc, entry, "map");
-            for (const key of ["Alias", "Regex", "Err-Message", "Online-Player", "JS-Expression"])
-              requireShape(doc, [...entry, key], "value");
-          } else requireShape(doc, entry, field.kind === "groups" ? "list" : "value");
+            requireShape(value, entry, "map");
+            if (!isMap(value)) continue;
+            for (const child of ["Alias", "Regex", "Err-Message", "Online-Player", "JS-Expression"])
+              requireShape(value.get(child, true), entry + "." + child, "value");
+          } else requireShape(value, entry, field.kind === "groups" ? "list" : "value");
         }
         break;
       case "commands":
       case "warnings":
-        requireShape(doc, path, "list");
+        requireShape(node, field.path, "list");
         break;
       default:
-        requireShape(doc, path, "value");
+        requireShape(node, field.path, "value");
     }
   }
   return { file, source, doc };

@@ -1,7 +1,7 @@
-import { isNode, isScalar, isSeq, Scalar } from "yaml";
+import { isMap, isNode, isScalar, isSeq, Scalar, type YAMLMap } from "yaml";
 import { materialKey } from "../templates";
 import items from "../generated/items.json";
-import { list, names, parts, type Path, type YamlFile } from "./document";
+import { parts, type Path, type YamlFile } from "./document";
 import { aliases, fieldsFor, screenTypes, type Field } from "./fields";
 
 const materials = new Set(items.names.filter((name) => !name.startsWith("head_")));
@@ -19,9 +19,7 @@ function booleanValue(node: unknown, value: string) {
   );
 }
 
-function checkField(field: Field, value: string, config: YamlFile) {
-  const path = parts(field.path);
-  const node = config.doc.getIn(path, true);
+function checkField(field: Field, value: string, node: unknown) {
   const n = Number(value);
   switch (field.kind) {
     case "toggle":
@@ -96,35 +94,39 @@ function checkField(field: Field, value: string, config: YamlFile) {
       )
         return "Use whole seconds from 1 to 3,600 without quotes.";
       break;
-    case "text":
-      if (
-        field.path.startsWith("Syntax.") &&
-        (!value || value.length > 16 || /[\s\x00-\x1f\x7f"']/.test(value))
-      )
-        return "Use 1–16 characters without spaces, control characters or quotes.";
-      break;
   }
 }
 
-export function promptTokens(get: (path: string) => string): [string, string] {
+function promptSyntax(get: (path: string) => string) {
   const open = get("Syntax.Prompt.Open"),
     close = get("Syntax.Prompt.Close");
-  const regex = get("Argument-Regex").trim();
-  if (open === "<" && close === ">" && regex !== "<.*?>" && regex.length >= 3)
-    return [regex[0], regex[regex.length - 1]];
+  const regex = get("Argument-Regex");
+  if (open === "<" && close === ">" && regex !== "<.*?>" && /\S/.test(regex)) {
+    // ParserConfig.fromArgumentRegex uses Java String.trim() and charAt().
+    let start = 0,
+      end = regex.length;
+    while (start < end && regex.charCodeAt(start) <= 0x20) start++;
+    while (end > start && regex.charCodeAt(end - 1) <= 0x20) end--;
+    if (end - start >= 3) return { open: regex[start], close: regex[end - 1], legacy: true };
+  }
+  return { open, close, legacy: false };
+}
+
+export function promptTokens(get: (path: string) => string): [string, string] {
+  const { open, close } = promptSyntax(get);
   return [open, close];
 }
 
 export type Issue = { path: string; message: string; name?: string };
-function checkEntries(config: YamlFile, field: Field, issues: Issue[]) {
+function checkEntries(map: YAMLMap, field: Field, issues: Issue[]) {
   const seen = new Set<string>();
-  for (const name of names(config.doc, field.path)) {
-    const path = [...parts(field.path), name];
+  for (const { key, value } of map.items) {
+    const name = String(key);
     const flag = (message: string) => issues.push({ path: field.path, name, message });
     if (!name.trim()) flag("Enter a name for this entry.");
-    if (field.kind === "validators") {
+    if (field.kind === "validators" && isMap(value)) {
       const read = (key: string) => {
-        const node = config.doc.getIn([...path, key], true);
+        const node = value.get(key, true);
         return implicitNull(node) ? "" : String(node ?? "");
       };
       const alias = read("Alias"),
@@ -135,7 +137,7 @@ function checkEntries(config: YamlFile, field: Field, issues: Issue[]) {
       seen.add(alias);
       if (!regex.trim() && !read("JS-Expression").trim() && !checked(online))
         flag("Add a regex, expression or online player check.");
-      if (online && !booleanValue(config.doc.getIn([...path, "Online-Player"], true), online))
+      if (online && !booleanValue(value.get("Online-Player", true), online))
         flag("Choose on or off for the online player check.");
       // Java patterns can use syntax that JavaScript doesn't know. Catch broken
       // brackets in simple expressions without running a pattern against input.
@@ -151,38 +153,57 @@ function checkEntries(config: YamlFile, field: Field, issues: Issue[]) {
       if (aliases.includes(key) || seen.has(key))
         flag("Choose an unused prefix. Built-in prefixes are reserved.");
       seen.add(key);
-      if (!screenTypes.includes(String(config.doc.getIn(path)).trim().toUpperCase()))
-        flag("Select a built-in screen.");
-    } else {
-      const seq = config.doc.getIn(path, true);
-      if (isSeq(seq) && seq.items.some((v) => implicitNull(v) || !String(v).trim()))
-        flag("Remove empty permissions.");
-    }
+      if (!screenTypes.includes(String(value).trim().toUpperCase())) flag("Select a built-in screen.");
+    } else if (isSeq(value) && value.items.some((v) => implicitNull(v) || !String(v).trim()))
+      flag("Remove empty permissions.");
   }
 }
 
 export function inspectConfig(config: YamlFile, defaults: YamlFile) {
   const { doc, file } = config;
+  // Form fields, search results and preview aliases all read the same immutable mappings.
+  // Index them on demand for the current snapshot, keeping the YAML tree untouched.
+  const indexes = new Map<YAMLMap, Map<string, unknown>>();
+  function lookup(keys: readonly (string | number)[]) {
+    let node: unknown = doc.contents;
+    for (const key of keys) {
+      if (isMap(node)) {
+        let index = indexes.get(node);
+        if (!index) {
+          index = new Map(node.items.map(({ key, value }) => [String(key), value]));
+          indexes.set(node, index);
+        }
+        // A flow mapping can omit the value entirely. Match YAMLMap.get for those pairs.
+        node = index.get(String(key)) ?? undefined;
+      } else if (isSeq(node)) node = node.get(key, true);
+      else return;
+    }
+    return node;
+  }
   const get = (path: Path) => {
     const key = parts(path);
-    const node = doc.getIn(key, true);
+    const node = lookup(key);
     if (node !== undefined && !implicitNull(node)) return String(node);
     return String((typeof path === "string" ? defaults.doc.getIn(key) : undefined) ?? "");
   };
-  const values = (path: Path) =>
-    typeof path === "string" && !doc.hasIn(parts(path)) ? list(defaults.doc, path) : list(doc, path);
+  const values = (path: Path) => {
+    const key = parts(path);
+    const node = lookup(key) ?? (typeof path === "string" ? defaults.doc.getIn(key, true) : undefined);
+    return isSeq(node) ? node.items.map(String) : [];
+  };
   const issues: Issue[] = [];
   const custom = new Set<string>();
   const error = (path: string, message: string) => issues.push({ path, message });
   for (const { field } of fieldsFor(file)) {
     const { path, kind } = field;
     const key = parts(path);
-    const actual = doc.getIn(key, true),
+    const actual = lookup(key),
       activeDefault = defaults.doc.getIn(key, true);
     const entries = kind === "groups" || kind === "validators" || kind === "mappings";
-    if (entries) checkEntries(config, field, issues);
-    else {
-      const message = checkField(field, get(path), config);
+    if (entries) {
+      if (isMap(actual)) checkEntries(actual, field, issues);
+    } else {
+      const message = checkField(field, get(path), actual);
       if (message) error(path, message);
     }
     if (!entries && (!actual || implicitNull(actual))) continue;
@@ -190,23 +211,27 @@ export function inspectConfig(config: YamlFile, defaults: YamlFile) {
     if (serialize(actual) !== serialize(activeDefault)) custom.add(path);
   }
   if (file === "config.yml") {
-    const tokens = fieldsFor(file)
+    const { open, close, legacy } = promptSyntax(get);
+    const syntax = fieldsFor(file)
       .filter(({ field }) => field.path.startsWith("Syntax."))
-      .map(({ field }) => field.path);
-    const [open, close] = promptTokens(get);
-    const syntax = tokens.map((path) => ({
-      path,
-      token: path === "Syntax.Prompt.Open" ? open : path === "Syntax.Prompt.Close" ? close : get(path),
-    }));
-    for (const { path, token } of syntax) {
+      .map(({ field: { path, label } }) => ({
+        path: legacy && path.startsWith("Syntax.Prompt.") ? "Argument-Regex" : path,
+        label,
+        token: path === "Syntax.Prompt.Open" ? open : path === "Syntax.Prompt.Close" ? close : get(path),
+      }));
+    for (const entry of syntax) {
+      const { path, token, label } = entry;
+      if (!token || token.length > 16 || /[\s\x00-\x1f\x7f"']/.test(token)) {
+        error(path, label + " must use 1–16 characters without spaces, control characters or quotes.");
+        continue;
+      }
       const overlap = syntax.find(
         (other) =>
-          other.path !== path &&
-          token &&
+          other !== entry &&
           other.token &&
           (other.token.startsWith(token) || token.startsWith(other.token)),
       );
-      if (overlap) error(path, "Choose a delimiter that does not overlap " + overlap.path + ".");
+      if (overlap) error(path, label + " must not overlap " + overlap.label.toLowerCase() + ".");
     }
   } else {
     const number = "DialogUI.Defaults.Number.";

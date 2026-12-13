@@ -11,7 +11,8 @@ export type LocalSettings = {
   resultItem?: string;
   preview: (p: Preset) => { prompt: Preset; defaults: PreviewDefaults };
 };
-export const LocalPreview = createContext<LocalSettings | undefined>(undefined);
+// null means stored settings are still loading. undefined means use built-in defaults.
+export const LocalPreview = createContext<LocalSettings | null | undefined>(undefined);
 
 type Sample = {
   message?: string;

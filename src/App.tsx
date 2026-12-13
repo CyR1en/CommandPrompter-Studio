@@ -58,7 +58,9 @@ export default function App({ invitation }: { invitation?: string }) {
   );
   const configuring = workspace === "configuration";
   const [openedConfig, setOpenedConfig] = useState(() => configuring || hasStoredConfig());
-  const [settings, setSettings] = useState<LocalSettings>();
+  const [settings, setSettings] = useState<LocalSettings | null | undefined>(
+    openedConfig ? null : undefined,
+  );
   function switchWorkspace() {
     const next = configuring ? "presets" : "configuration";
     setOpenedConfig(true);

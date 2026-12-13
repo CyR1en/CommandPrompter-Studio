@@ -100,6 +100,38 @@ test("adding, renaming and deleting dynamic keys works with dots and reserved JS
   assert.equal(mapped.doc.has("Input-Validation"), false);
 });
 
+test("validation, field reads and preview aliases avoid per-entry scans of large mappings", (t) => {
+  const rules = Array.from({ length: 300 }, (_, i) => "rule." + i);
+  const file = readYaml(
+    "Input-Validation:\n" + rules.map((name, i) => `  ${name}: {Alias: v${i}, Regex: '.*'}\n`).join(""),
+  );
+  const groups = readYaml(
+    "Permission-Attachment:\n  Permissions:\n" +
+      rules.map((name) => `    ${name}: [${name}.use]\n`).join(""),
+  );
+  const validators = file.doc.get("Input-Validation", true);
+  const permissions = groups.doc.getIn(["Permission-Attachment", "Permissions"], true);
+  assert.ok(isMap(validators) && isMap(permissions));
+  // YAMLMap.get scans the entire prefix of the mapping up to the requested key.
+  const getValidator = t.mock.method(validators, "get");
+  const getGroup = t.mock.method(permissions, "get");
+  const config = inspect(file);
+  const general = inspect(groups);
+  assert.deepEqual(config.issues, []);
+  assert.deepEqual(general.issues, []);
+  for (const [i, name] of rules.entries()) {
+    assert.equal(config.get(["Input-Validation", name, "Alias"]), "v" + i);
+    assert.equal(config.get(["Input-Validation", name, "JS-Expression"]), "");
+    assert.deepEqual(general.values(["Permission-Attachment", "Permissions", name]), [name + ".use"]);
+  }
+  assert.deepEqual(
+    localSettings(general, config)?.validators,
+    rules.map((_, i) => "v" + i),
+  );
+  assert.equal(getValidator.mock.callCount(), 0);
+  assert.equal(getGroup.mock.callCount(), 0);
+});
+
 test("imports reject the wrong file, ambiguous YAML and invalid section shapes", () => {
   assert.throws(() => readYaml(core.source, "prompt-config.yml"), /belong in config.yml/);
   for (const source of [
@@ -120,6 +152,38 @@ test("imports reject the wrong file, ambiguous YAML and invalid section shapes",
   ])
     assert.throws(() => readYaml(source));
   assert.throws(() => readYaml("Debug-Mode: true\nDebug-Mode: false"), /Line 2/);
+  assert.throws(
+    () => readYaml("Input-Validation:\r\n  'rule.one': {Alias: first, Alias: second}"),
+    /Line 2, column 30.*Map keys must be unique/,
+  );
+  assert.throws(
+    () => readYaml("Input-Validation:\n  rule.one: {Regex: [one]}"),
+    /Input-Validation\.rule\.one\.Regex must be a single value/,
+  );
+  assert.throws(
+    () => readYaml("Permission-Attachment: {Permissions: {build.mod: [[bad]]}}"),
+    /Permissions\.build\.mod must be a list of values/,
+  );
+});
+
+test("legacy prompt delimiters are checked at their source unless explicit syntax wins", () => {
+  for (const regex of ['".*?]', "[.*?'", "\u007f.*?]", "[.*?\u2003", "[.*?[", "{.*?}"]) {
+    const config = inspect(set(core, "Argument-Regex", regex));
+    assert.ok(
+      config.issues.some((issue) => issue.path === "Argument-Regex"),
+      regex,
+    );
+    assert.ok(!config.issues.some((issue) => issue.path.startsWith("Syntax.Prompt.")), regex);
+    assert.equal(localSettings(config, inspect(prompts)), undefined);
+  }
+  const explicit = inspect(set(set(core, "Argument-Regex", '".*?]'), "Syntax.Prompt.Close", "]"));
+  assert.deepEqual(explicit.issues, []);
+  assert.deepEqual(promptTokens(explicit.get), ["<", "]"]);
+  const legacy = inspect(set(core, "Argument-Regex", "  [.*?]\t"));
+  assert.deepEqual(legacy.issues, []);
+  assert.deepEqual(promptTokens(legacy.get), ["[", "]"]);
+  assert.deepEqual(promptTokens(inspect(set(core, "Argument-Regex", "[]")).get), ["<", ">"]);
+  assert.ok(inspect(set(core, "Syntax.Prompt.Open", "x".repeat(17))).issues.length);
 });
 
 test("checks follow plugin bounds, legacy delimiters, repeated keys and layout conflicts", () => {
@@ -195,6 +259,10 @@ test("quoting supports apostrophes, multiline messages and nested flow values", 
 });
 
 test("plain null loads the default, quoted text stays literal and numeric checks follow the loader", () => {
+  const omitted = inspect(readYaml("{Prompt-Timeout, Cancel-Keyword}"));
+  assert.equal(omitted.get("Prompt-Timeout"), "300");
+  assert.equal(omitted.get("Cancel-Keyword"), "cancel");
+  assert.deepEqual(omitted.issues, []);
   const source = inspect(
     readYaml("Prompt-Timeout: ~\nCancel-Keyword: null\nPrompt-Prefix: 'null'\nDebug-Mode: on\n"),
   );
