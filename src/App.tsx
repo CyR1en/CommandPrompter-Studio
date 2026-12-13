@@ -84,8 +84,18 @@ export default function App({ invitation }: { invitation?: string }) {
   }
   const local = useWorkspace();
   const remote = useWorkspace(false);
+  const [configSaved, setConfigSaved] = useState(true);
+  const saved = local.saved && configSaved;
   const [showNotice, setShowNotice] = useState(showStorageNotice);
+  const [warningDismissed, setWarningDismissed] = useState(false);
+  useEffect(() => {
+    if (saved) setWarningDismissed(false);
+  }, [saved]);
   function dismissNotice() {
+    if (!saved) {
+      setWarningDismissed(true);
+      return;
+    }
     setShowNotice(false);
     try {
       localStorage.setItem(noticeKey, "1");
@@ -239,13 +249,15 @@ export default function App({ invitation }: { invitation?: string }) {
   });
   const shared = { ws, copy, remove, picked, problems };
   const list = { ...shared, search, query, filter, create, shortcuts, changed };
-  const storageNotice = showNotice && (
+  const storageNotice = (saved ? showNotice : !warningDismissed) && (
     <aside className="storage-notice" aria-label="Browser storage">
       <HardDrive size={16} />
-      <p>
-        {local.saved
+      <p role={saved ? undefined : "alert"}>
+        {saved
           ? "Studio automatically saves local presets and settings in this browser."
-          : "Browser storage is unavailable. Export your work before leaving."}{" "}
+          : local.saved
+            ? "Studio couldn’t save all settings. Export both YAML files before leaving."
+            : "Browser storage is unavailable. Export your work before leaving."}{" "}
         <a href="/legal/#storage" target="_blank" rel="noopener noreferrer">
           Learn more<span className="sr-only"> about browser storage (opens in a new tab)</span>
         </a>
@@ -267,6 +279,7 @@ export default function App({ invitation }: { invitation?: string }) {
           <ConfigStudio
             visible={configuring}
             storageNotice={storageNotice}
+            onSaved={setConfigSaved}
             onSettings={setSettings}
             switchWorkspace={switchWorkspace}
             copy={copy}

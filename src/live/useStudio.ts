@@ -201,7 +201,7 @@ export function useStudio(
     if (!agreed || client.current || panel !== "pair") return;
     const invitation = state.invitation ?? invitationFrom(value, location.origin);
     if (!invitation) {
-      set((s) => ({ ...s, lost: invalidLink }));
+      set((s) => ({ ...s, error: invalidLink }));
       return;
     }
     set((s) => ({ phase: "connecting", base: s.base, previous: s.previous }));
@@ -221,7 +221,12 @@ export function useStudio(
     // Opening an invitation must not join the relay or consume the link before agreement.
     function offer(link: string) {
       const invitation = invitationFrom(link, location.origin);
-      set((s) => ({ ...s, invitation, lost: invitation ? undefined : invalidLink }));
+      set((s) => ({
+        ...s,
+        invitation,
+        error: invitation ? undefined : invalidLink,
+        lost: s.base ? s.lost : undefined,
+      }));
       open("pair");
     }
     if (initialLink !== undefined) offer(initialLink);

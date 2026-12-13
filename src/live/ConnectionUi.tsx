@@ -278,6 +278,7 @@ function PairForm({ live }: Props) {
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        setAgreed(false);
         live.pair(link, agreed);
       }}
     >
@@ -378,7 +379,7 @@ function PairForm({ live }: Props) {
           </a>
         </span>
       </div>
-      <Message text={live.lost} />
+      <Message text={live.error ?? live.lost} />
       <div className="modal-footer">
         {pairingPrivacy}
         <button type="button" className="secondary" onClick={live.close}>

@@ -28,6 +28,7 @@ import "./config.css";
 type Props = {
   visible: boolean;
   storageNotice: ReactNode;
+  onSaved: (saved: boolean) => void;
   onSettings: (settings: LocalSettings | undefined) => void;
   switchWorkspace: () => void;
   report: (message: string, error?: boolean) => void;
@@ -47,12 +48,15 @@ function initialSection() {
 export default function ConfigStudio({
   visible,
   storageNotice,
+  onSaved,
   onSettings,
   switchWorkspace,
   report,
   copy,
 }: Props) {
   const files = useConfig(report);
+  const saved = filenames.every((name) => files[name].saved);
+  useLayoutEffect(() => onSaved(saved), [saved, onSaved]);
   const general = files["config.yml"].config;
   const prompts = files["prompt-config.yml"].config;
   useLayoutEffect(() => {
@@ -126,14 +130,14 @@ export default function ConfigStudio({
     if (!narrow && drawer) open(undefined);
   }, [narrow, drawer]);
   useEffect(() => {
-    if (!dirty && files["config.yml"].saved && files["prompt-config.yml"].saved) return;
+    if (!dirty && saved) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, files["config.yml"].saved, files["prompt-config.yml"].saved]);
+  }, [dirty, saved]);
   useEffect(() => {
     if (!visible) return;
     function keyboard(event: KeyboardEvent) {
