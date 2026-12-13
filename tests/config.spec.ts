@@ -386,6 +386,9 @@ test("mobile configuration switcher, drawer, YAML actions and both downloads sta
     await expect(button(page, "Apply YAML")).toBeInViewport({ ratio: 1 });
   }
   await page.setViewportSize({ width: 320, height: 640 });
+  await expect(button(page, "Apply YAML")).toBeInViewport({ ratio: 1 });
+  await button(page, "Dismiss storage notice").click();
+  await expect(button(page, "Apply YAML")).toBeInViewport({ ratio: 1 });
   await button(page, "Back to visual").click();
   await expect(field(page, "Custom title")).toHaveValue("Mobile");
   await button(page, "Export").click();
@@ -442,6 +445,36 @@ test("local configuration informs preset samples and tags without rewriting pres
   await expect(page.locator(".mc-window")).toHaveCSS("height", "168px");
 });
 
+test("a failed prompt-config save warns across workspaces until the file saves again", async ({
+  page,
+}) => {
+  const notice = page.getByRole("complementary", { name: "Browser storage" });
+  await button(page, "Dismiss storage notice").click();
+  await button(page, "Anvil").click();
+  await page.evaluate(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.endsWith(".prompt-config.yml")) {
+        Storage.prototype.setItem = store;
+        throw new DOMException("No space", "QuotaExceededError");
+      }
+      store.call(this, key, value);
+    };
+  });
+  await field(page, "Custom title").fill("Unsaved");
+  await expect(notice).toContainText("Export");
+  await button(page, "General").click();
+  await field(page, "Prompt timeout").fill("90");
+  await expect(notice).toContainText("Export");
+  await button(page, "Presets").click();
+  await expect(notice).toContainText("Export");
+  await button(page, "Configuration").click();
+  await button(page, "Anvil").click();
+  await field(page, "Custom title").fill("Recovered");
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator(".file-overview")).toContainText("Changes stay in this browser");
+});
+
 test("a blocked local save keeps the edit downloadable and a file-size error leaves the editor intact", async ({
   page,
 }, info) => {
@@ -454,6 +487,7 @@ test("a blocked local save keeps the edit downloadable and a file-size error lea
   });
   await field(page, "Prompt timeout").fill("90");
   await expect(page.locator(".file-overview")).toContainText("Storage unavailable");
+  await expect(page.getByRole("complementary", { name: "Browser storage" })).toContainText("Export");
   await button(page, "Import").click();
   await dialog(page)
     .locator("input[type=file]")

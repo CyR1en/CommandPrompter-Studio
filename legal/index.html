@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#111215" />
+    <meta
+      name="description"
+      content="CommandPrompter Studio’s Privacy Policy and Terms of Service. See what stays in your browser, what the relay can see and what publishing sends to your server."
+    />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>Privacy Policy and Terms of Service · CommandPrompter Studio</title>
+  </head>
+  <body id="top">
+    <header>
+      <div class="masthead">
+        <div class="brand">
+          <img src="/mark.svg" width="33" height="33" alt="" />
+          <span>CommandPrompter <span>Studio</span></span>
+        </div>
+        <a href="/">Open Studio <span aria-hidden="true">→</span></a>
+      </div>
+    </header>
+    <main>
+      <div class="contents">
+        <h1>Privacy &amp; terms</h1>
+        <p>Last updated <time datetime="2026-12-13">December 13, 2026</time></p>
+        <nav aria-label="On this page">
+          <a href="#privacy">Privacy Policy</a>
+          <div class="topics">
+            <a href="#storage">Browser storage</a>
+            <a href="#files">Files and previews</a>
+            <a href="#hosting">Site visits and logs</a>
+            <a href="#pairing">Server pairing</a>
+            <a href="#publishing">Publishing presets</a>
+            <a href="#contact">Privacy questions</a>
+          </div>
+          <a href="#terms">Terms of Service</a>
+        </nav>
+      </div>
+      <article>
+        <section aria-labelledby="privacy">
+          <h2 id="privacy" tabindex="-1">Privacy Policy</h2>
+          <p>
+            CyR1en, an independent developer based in Colorado, USA, runs CommandPrompter Studio at
+            <code>cmdp.cyr1en.dev</code> and its pairing relay. If you use a different Studio site, check
+            with its operator about hosting and logs.
+          </p>
+          <p>
+            You don’t need an account to use CommandPrompter Studio. You can import, edit and export
+            files without uploading them. <a href="#pairing">Pairing with a server</a> and
+            <a href="#publishing">publishing presets</a> are optional.
+          </p>
+
+          <h3 id="storage" tabindex="-1">Browser storage</h3>
+          <p>
+            When your browser allows it, Studio automatically saves your local preset library, selected
+            preset and edits to
+            <code>config.yml</code> and <code>prompt-config.yml</code> in local storage for this site.
+            Anyone using the same browser profile can reopen them until you replace or clear them. Studio
+            also remembers when you dismiss the storage notice. Dismissing it leaves automatic saves on.
+            Session storage remembers your workspace and settings section for this tab.
+          </p>
+          <p>
+            Reloading clears undo history, unapplied JSON or YAML edits and server drafts.
+            <strong>To remove local saves</strong>, export anything you want to keep, close Studio tabs
+            and clear this site’s data in your browser. Downloads and server files stay intact.
+          </p>
+
+          <h3 id="files" tabindex="-1">Files and previews</h3>
+          <p>
+            Your browser reads imported files and pasted text locally and creates JSON, YAML and ZIP
+            downloads on your device. Copy buttons write to your clipboard. The pairing dialog reads
+            clipboard text when you choose <strong>Paste from clipboard</strong> and your browser allows
+            it.
+          </p>
+          <p>
+            Sample answers, test inputs and custom screenshots stay in this tab. If you preview a
+            resource pack, Studio reads the ZIP on your device. The preview stays in this tab until you
+            replace or remove the pack or reload. Exports and published presets include your chosen item
+            settings. They leave out sample inputs, screenshots, ZIPs and textures.
+          </p>
+
+          <h3 id="hosting" tabindex="-1">Site visits and logs</h3>
+          <p>
+            Oracle Cloud hosts the site and relay in Phoenix, Arizona, USA. Vercel provides DNS, the
+            service that looks up the site’s address. Your browser connects to the Studio server, where
+            Caddy and Nginx handle requests. The server receives your IP address, request time, requested
+            path and browser headers to deliver the site.
+          </p>
+          <p>
+            Nginx access logging is off. Error logs can contain request details. Studio’s server replaces
+            older container logs as they reach size limits, so there’s no fixed number of days. Oracle
+            Cloud and Vercel may keep their own service logs under their own retention policies.
+          </p>
+          <p>
+            The editor uses no tracking cookies, ads or analytics scripts. If you follow a link to GitHub
+            or GitBook, that site’s privacy policy applies to your visit.
+          </p>
+
+          <h3 id="pairing" tabindex="-1">Server pairing</h3>
+          <p>
+            Running <code>cmdp studio</code> connects the Minecraft server plugin to the relay and
+            creates a one-time link. If you open the link, Studio clears the invitation from the address
+            bar. Whether you open or paste the link, your browser waits until you agree to the
+            <a href="#terms">Terms of Service</a> and choose <strong>Continue</strong> before connecting
+            to the relay. The checkbox resets for each pairing attempt. Studio keeps no separate record
+            of your agreement.
+          </p>
+          <p>
+            Your browser sends the relay a digital fingerprint (hash) of the invitation to match the
+            connections. The plugin sends this tab a verification code. Only after you approve the code
+            in the server console does the plugin share the server name, server ID and a copy of
+            <code>presets.json</code>.
+          </p>
+          <p>
+            The browser and plugin encrypt file transfers. The relay sees IP addresses, the invitation
+            hash, temporary public keys, message sizes and timing. It keeps connection details in memory
+            while routing traffic. To limit abuse, it counts connection attempts per IP address in
+            one-minute windows. The relay has no decryption keys and saves no files. Use a Studio host
+            you trust because it supplies the code that reads your files.
+          </p>
+          <p>
+            Studio keeps the server draft and session keys in this tab’s memory, separate from your local
+            library. Activity in Studio signals the plugin to keep the session open. Access ends after 15
+            minutes idle or one hour total. Disconnect in Studio or run
+            <code>cmdp studio stop</code> to end access sooner. A lost connection can leave your draft
+            open in the tab.
+          </p>
+
+          <h3 id="publishing" tabindex="-1">Publishing presets</h3>
+          <p>
+            Choosing <strong>Publish changes</strong> or <strong>Request approval</strong> sends the full
+            proposed <code>presets.json</code> and the original file revision to the paired plugin. This
+            includes any local presets you added to the draft. Studio never sends the two YAML files
+            through pairing.
+          </p>
+          <p>
+            Action changes need a second console approval before they take effect. On a successful
+            publish, the plugin replaces the server file and saves the previous version as
+            <code>presets.before-studio.json</code>. Server consoles and hosting panels may also log
+            invitations and approval commands.
+          </p>
+
+          <h3 id="contact" tabindex="-1">Privacy questions</h3>
+          <p>
+            Email CyR1en at <a href="mailto:privacy@cyr1en.dev">privacy@cyr1en.dev</a> for questions or
+            requests about the hosted site or relay. Your email address and message are used to handle
+            your request. Leave out passwords, pairing links, codes and server files. For server files,
+            backups or console logs, contact your Minecraft server administrator.
+          </p>
+        </section>
+
+        <section aria-labelledby="terms">
+          <h2 id="terms" tabindex="-1">Terms of Service</h2>
+          <p>
+            These terms cover the Studio site and pairing relay run by CyR1en. Before each pairing, you
+            agree to these terms by checking the box and choosing <strong>Continue</strong>. You can
+            import, edit and export files locally without pairing or accepting these terms.
+          </p>
+          <h3>Authorized use</h3>
+          <p>
+            Make sure you have permission to use your files and assets and to manage any server you pair
+            with. Keep invitations and codes private. Approve only your own tab. Do not access someone
+            else’s session, bypass approvals or disrupt the relay.
+          </p>
+          <h3>Your changes</h3>
+          <p>
+            You are responsible for what you publish or install. Review permissions and commands,
+            especially those that can run as the server console. Previews can differ from the game. Test
+            changes and keep your own backups. Browser storage can be cleared and connections can fail.
+          </p>
+          <h3>Software and artwork</h3>
+          <p>
+            The
+            <a href="https://github.com/CyR1en/CommandPrompter-Studio/blob/main/LICENSE">MIT license</a>
+            covers Studio’s source code. Third-party assets have their own terms. See the
+            <a href="https://github.com/CyR1en/CommandPrompter-Studio/blob/main/ASSETS.md"
+              >asset credits</a
+            >.
+          </p>
+          <p>
+            CommandPrompter Studio is not an official Minecraft product. It is not approved by or
+            associated with Mojang or Microsoft.
+          </p>
+        </section>
+        <a class="back" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+      </article>
+    </main>
+  </body>
+</html>

@@ -1,13 +1,10 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import {
-  ArrowUpRight,
-  BookOpen,
   Braces,
   Check,
   ChevronRight,
   FileCheck2,
   FileCog,
-  Keyboard,
   ListChecks,
   Route,
   Search,
@@ -20,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { IconButton } from "../components/Controls";
+import { LibraryFooter } from "../components/Library";
 import { Item } from "../preview/Item";
 import { fieldsFor, filenames, sections, type Field, type Section } from "./fields";
 import { names } from "./document";
@@ -186,16 +184,7 @@ export function Navigation({ section, files, go, search, query, filter, close, s
           );
         })}
       </div>
-      <div className="library-footer">
-        <a href="https://cyr1en.gitbook.io/commandprompter/" target="_blank" rel="noopener noreferrer">
-          <BookOpen /> Documentation
-          <ArrowUpRight />
-        </a>
-        <button type="button" onClick={shortcuts}>
-          <Keyboard />
-          Keyboard shortcuts<kbd>?</kbd>
-        </button>
-      </div>
+      <LibraryFooter shortcuts={shortcuts} />
     </aside>
   );
 }

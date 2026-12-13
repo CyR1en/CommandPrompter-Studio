@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronDown,
   CircleHelp,
@@ -198,21 +199,16 @@ export function Message({ text }: { text?: string }) {
   ) : null;
 }
 
+const pairingPrivacy = (
+  <a className="pairing-privacy" href="/legal/#pairing" target="_blank" rel="noopener noreferrer">
+    Pairing &amp; privacy <ArrowUpRight size={14} />
+    <span className="sr-only"> (opens in a new tab)</span>
+  </a>
+);
+
 export function PairDialog({ live }: Props) {
-  const [link, setLink] = useState("");
-  const field = useRef<HTMLInputElement>(null);
-  const [clipboard, explain] = useState(false);
-  const [help, showHelp] = useState(false);
   const verifying = live.phase === "verifying";
   const connecting = live.phase === "connecting";
-  async function paste() {
-    try {
-      setLink((await navigator.clipboard.readText()).trim());
-    } catch {
-      explain(true);
-    }
-    field.current?.focus();
-  }
   return (
     <Modal
       className="connection-modal"
@@ -250,12 +246,49 @@ export function PairDialog({ live }: Props) {
           <LoaderCircle size={16} /> Verifying the server key…
         </div>
       ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            live.pair(link);
-          }}
-        >
+        <PairForm key={live.invitation} live={live} />
+      )}
+      {(connecting || verifying) && (
+        <div className="modal-footer">
+          {pairingPrivacy}
+          <button type="button" className="secondary" onClick={live.close}>
+            Cancel pairing
+          </button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function PairForm({ live }: Props) {
+  const [agreed, setAgreed] = useState(false);
+  const [link, setLink] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const [clipboard, explain] = useState(false);
+  const [help, showHelp] = useState(false);
+  async function paste() {
+    try {
+      setLink((await navigator.clipboard.readText()).trim());
+    } catch {
+      explain(true);
+    }
+    field.current?.focus();
+  }
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setAgreed(false);
+        live.pair(link, agreed);
+      }}
+    >
+      {live.invitation ? (
+        <p className="description">
+          Your one-time link is ready. Continue only if you ran <code>cmdp studio</code> in your own
+          server console. The link expires after two minutes.
+        </p>
+      ) : (
+        <>
           <p className="description">
             {live.base
               ? "Your draft is still open. Pair again to compare it with the server file."
@@ -324,25 +357,43 @@ export function PairDialog({ live }: Props) {
               </small>
             </div>
           </div>
-          <Message text={live.lost} />
-          <div className="modal-footer">
-            <button type="button" className="secondary" onClick={live.close}>
-              Cancel
-            </button>
-            <button type="submit" className="primary" disabled={!link.trim()}>
-              Continue <ArrowRight size={16} />
-            </button>
-          </div>
-        </form>
+        </>
       )}
-      {(connecting || verifying) && (
-        <div className="modal-footer">
-          <button type="button" className="secondary" onClick={live.close}>
-            Cancel pairing
-          </button>
-        </div>
-      )}
-    </Modal>
+      <div className="pairing-agreement">
+        <input
+          id="pair-terms"
+          type="checkbox"
+          required
+          autoComplete="off"
+          checked={agreed}
+          onChange={(e) => setAgreed(e.target.checked)}
+          aria-labelledby="pair-agree pair-terms-title"
+        />
+        <span>
+          <label id="pair-agree" htmlFor="pair-terms">
+            I agree to the
+          </label>{" "}
+          <a href="/legal/#terms" target="_blank" rel="noopener noreferrer">
+            <span id="pair-terms-title">Terms of Service</span>
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </span>
+      </div>
+      <Message text={live.error ?? live.lost} />
+      <div className="modal-footer">
+        {pairingPrivacy}
+        <button type="button" className="secondary" onClick={live.close}>
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="primary"
+          disabled={!agreed || (!live.invitation && !link.trim())}
+        >
+          Continue <ArrowRight size={16} />
+        </button>
+      </div>
+    </form>
   );
 }
 

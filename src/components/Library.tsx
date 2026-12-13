@@ -10,6 +10,7 @@ import {
   Ellipsis,
   Keyboard,
   Plus,
+  Scale,
   Search,
   Trash2,
   TriangleAlert,
@@ -281,18 +282,30 @@ export function LibraryPanel({
           </div>
         )}
       </div>
-      <div className="library-footer">
-        <a href="https://cyr1en.gitbook.io/commandprompter/" target="_blank" rel="noopener noreferrer">
-          <BookOpen />
-          Documentation
-          <ArrowUpRight />
-        </a>
-        <button type="button" onClick={shortcuts}>
-          <Keyboard />
-          Keyboard shortcuts<kbd>?</kbd>
-        </button>
-      </div>
+      <LibraryFooter shortcuts={shortcuts} />
     </aside>
+  );
+}
+
+export function LibraryFooter({ shortcuts }: { shortcuts: () => void }) {
+  return (
+    <div className="library-footer">
+      <a href="https://cyr1en.gitbook.io/commandprompter/" target="_blank" rel="noopener noreferrer">
+        <BookOpen />
+        Documentation
+        <ArrowUpRight />
+      </a>
+      <button type="button" onClick={shortcuts}>
+        <Keyboard />
+        Keyboard shortcuts<kbd>?</kbd>
+      </button>
+      <a href="/legal/" target="_blank" rel="noopener noreferrer">
+        <Scale />
+        Privacy &amp; terms
+        <span className="sr-only"> (opens in a new tab)</span>
+        <ArrowUpRight />
+      </a>
+    </div>
   );
 }
 

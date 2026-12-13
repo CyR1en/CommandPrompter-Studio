@@ -34,6 +34,10 @@ docker compose up --build -d --wait
 
 Open [localhost on port 8080](http://127.0.0.1:8080). See the [guide](./GUIDE.md) for setup, development and deployment.
 
+## Privacy and terms
+
+Read the [Privacy Policy](https://cmdp.cyr1en.dev/legal/#privacy) and [Terms of Service](https://cmdp.cyr1en.dev/legal/#terms) for the hosted editor and pairing relay. If you run your own site, [review the page before publishing](./GUIDE.md#before-publishing-a-studio-site).
+
 ## License
 
 CommandPrompter Studio is licensed under the [MIT license](./LICENSE). See [asset credits](./ASSETS.md) for third-party resources.

@@ -552,8 +552,17 @@
   .config-main {
     --space: 15px;
   }
-  .config-studio .config-workbench {
+  .config-studio .config-workbench:not(:has(.code-pane)) {
     display: block;
+  }
+  .studio.config-studio:has(.code-pane) {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .config-workbench {
+    grid-row: 3;
   }
   .config-scroll {
     overflow: visible;
@@ -562,11 +571,7 @@
     padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
   .config-main > .code-pane {
-    flex: none;
-    height: calc(
-      100dvh - var(--header-height) - 138px - env(safe-area-inset-bottom) - env(safe-area-inset-top)
-    );
-    min-height: 310px;
+    min-height: 240px;
   }
   .config-main h1 {
     font-size: 19px;

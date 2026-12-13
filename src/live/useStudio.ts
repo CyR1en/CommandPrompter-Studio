@@ -23,6 +23,7 @@ type Phase =
   | "cancelling";
 type State = {
   phase: Phase;
+  invitation?: string;
   base?: Snapshot;
   latest?: Snapshot;
   previous?: Library;
@@ -34,6 +35,7 @@ type State = {
   lost?: string;
 };
 const offline: State = { phase: "offline" };
+const invalidLink = "Paste the complete link from this Studio site, including the part after #live=.";
 const endReasons: Record<string, string> = {
   expired: "This session expired. Create a new link in the server console.",
   denied: "The approval code didn’t match. Run cmdp studio to create a new link.",
@@ -195,15 +197,11 @@ export function useStudio(
   const events = useRef({ receive, lost, blocked });
   events.current = { receive, lost, blocked };
 
-  function pair(value: string) {
-    if (client.current) return;
-    open("pair");
-    const invitation = invitationFrom(value, location.origin);
+  function pair(value: string, agreed: boolean) {
+    if (!agreed || client.current || panel !== "pair") return;
+    const invitation = state.invitation ?? invitationFrom(value, location.origin);
     if (!invitation) {
-      set((s) => ({
-        ...s,
-        lost: "Paste the complete link from this Studio site, including the part after #live=.",
-      }));
+      set((s) => ({ ...s, error: invalidLink }));
       return;
     }
     set((s) => ({ phase: "connecting", base: s.base, previous: s.previous }));
@@ -220,10 +218,21 @@ export function useStudio(
   }
 
   useEffect(() => {
-    if (initialLink !== undefined) pair(initialLink);
+    // Opening an invitation must not join the relay or consume the link before agreement.
+    function offer(link: string) {
+      const invitation = invitationFrom(link, location.origin);
+      set((s) => ({
+        ...s,
+        invitation,
+        error: invitation ? undefined : invalidLink,
+        lost: s.base ? s.lost : undefined,
+      }));
+      open("pair");
+    }
+    if (initialLink !== undefined) offer(initialLink);
     function hash() {
       const link = takeInvitation();
-      if (link !== undefined && !client.current && !events.current.blocked) pair(link);
+      if (link !== undefined && !client.current && !events.current.blocked) offer(link);
     }
     function pageHidden() {
       if (client.current) events.current.lost("This tab was closed or suspended.");

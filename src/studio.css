@@ -1,49 +1,9 @@
+@import "./styles/base.css";
 @import "./styles/controls.css";
 @import "./styles/canvas.css";
 @import "./styles/overlays.css";
 @import "./styles/live.css";
 
-:root {
-  font-family: "Geist Variable", system-ui, sans-serif;
-  --text: #f0f1f3;
-  --muted: #a1a5ae;
-  --quiet: #898f9a;
-  --line: #292c31;
-  --line-strong: #35383e;
-  --panel: #17191d;
-  --field: #101215;
-  --active: #1c352d;
-  --mint: #79edb4;
-  --mono: "Geist Mono Variable", monospace;
-  --edge: clamp(18px, 1.95vw, 38px);
-  --side-pad: clamp(18px, 1.55vw, 28px);
-  --header-height: 66px;
-  --shadow: 0 14px 55px #0006, 0 2px 8px #0004;
-  color: var(--text);
-  background: #101114;
-  font-size: 14px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-  font-optical-sizing: auto;
-  color-scheme: dark;
-  -webkit-font-smoothing: antialiased;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-
-* {
-  box-sizing: border-box;
-  scrollbar-color: #ffffff29 transparent;
-  scrollbar-width: thin;
-}
-body,
-h1,
-h2,
-h3,
-h4,
-p {
-  margin: 0;
-}
 button,
 input,
 select,
@@ -83,10 +43,6 @@ a {
     box-shadow 0.15s,
     opacity 0.15s;
 }
-:focus-visible {
-  outline: 2px solid var(--mint);
-  outline-offset: 2px;
-}
 svg {
   flex: none;
   stroke-width: 1.8;
@@ -97,9 +53,6 @@ textarea {
 }
 input[type="radio"] {
   accent-color: var(--mint);
-}
-code {
-  font-family: var(--mono);
 }
 .sr-only {
   position: absolute;
@@ -119,6 +72,35 @@ code {
 }
 .studio[hidden] {
   display: none;
+}
+.studio:has(> .storage-notice) {
+  grid-template-rows: var(--header-height) auto minmax(0, 1fr);
+}
+.storage-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 12px;
+  border-bottom: 1px solid #79edb422;
+  background: #16251f;
+  color: #cfdfd7;
+  font-size: 13px;
+}
+.storage-notice > svg,
+.storage-notice a,
+.pairing-agreement a {
+  color: var(--mint);
+}
+.storage-notice a,
+.pairing-agreement a {
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.storage-notice a:hover,
+.pairing-agreement a:hover {
+  color: var(--text);
 }
 .workbench {
   display: grid;
@@ -729,6 +711,9 @@ kbd {
     display: block;
     height: auto;
     padding-block: 0;
+  }
+  .storage-notice {
+    padding: 8px 10px 8px 16px;
   }
   .topbar {
     height: calc(var(--header-height) + env(safe-area-inset-top));
