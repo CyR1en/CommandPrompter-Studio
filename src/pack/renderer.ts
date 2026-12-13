@@ -42,8 +42,11 @@ export function createRenderer() {
       clearActive(restart);
       queue.delete(key);
       if (image) cache.set(key, image);
-      next();
-      for (const notify of job.subscribers) notify(image);
+      try {
+        for (const notify of job.subscribers) notify(image);
+      } finally {
+        next();
+      }
     }
 
     // Discard only the stalled worker. The remaining models haven't been sent yet.
@@ -77,7 +80,19 @@ export function createRenderer() {
     next();
     return () => {
       job.subscribers.delete(notify);
-      if (!job.subscribers.size && job !== active && queue.get(key) === job) queue.delete(key);
+      if (job.subscribers.size || queue.get(key) !== job) return;
+      if (job !== active) {
+        queue.delete(key);
+        return;
+      }
+      // React can remount a shared layer during the same commit. Cancel only
+      // if no slot has reclaimed it by the end of layout effect cleanup.
+      queueMicrotask(() => {
+        if (active !== job || job.subscribers.size) return;
+        clearActive(true);
+        queue.delete(key);
+        next();
+      });
     };
   }
   return { drawOnce, stop };

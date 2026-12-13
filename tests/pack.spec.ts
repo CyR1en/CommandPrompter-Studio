@@ -23,7 +23,7 @@ async function solidTexture(color: number[]) {
     .toBuffer();
 }
 
-async function testPack(name = "sample.zip", color = green) {
+async function testPack(name = "sample.zip", color = green, extra?: Record<string, Uint8Array>) {
   const texture = await solidTexture(color);
   const buffer = Buffer.from(
     zipSync({
@@ -59,6 +59,7 @@ async function testPack(name = "sample.zip", color = green) {
         ],
       }),
       "assets/test/items/ui/missing.json": json({ model: model("test:item/missing") }),
+      ...extra,
     }),
   );
   return { name, mimeType: "application/zip", buffer };
@@ -76,9 +77,9 @@ async function expectColor(slot: Locator, color: number[]) {
   expect([...pixels.subarray(center, center + 3)]).toEqual(color);
 }
 
-async function openPack(page: Page) {
+async function openPack(page: Page, extra?: Record<string, Uint8Array>) {
   await button(page, "Preview settings").click();
-  await packInput(page).setInputFiles(await testPack());
+  await packInput(page).setInputFiles(await testPack("sample.zip", green, extra));
   await expect(page.locator(".pack-name")).toContainText("sample.zip");
   await page.keyboard.press("Escape");
 }
@@ -407,6 +408,35 @@ test("a stalled thumbnail times out without losing the current results or render
   await expect(icons).toHaveCount(4);
   await expect(icons.last()).toHaveJSProperty("naturalWidth", 64);
   expect(await counts.jsonValue()).toEqual({ jobs: 5, workers: 2 });
+});
+
+test("a failed composite releases its stalled sibling before the next thumbnail", async ({ page }) => {
+  await page.clock.install();
+  const layer = json({
+    textures: { stalled: "test:item/tick" },
+    elements: [{ from: [0, 0, 0], to: [16, 16, 1], faces: { south: { texture: "#stalled" } } }],
+  });
+  await openPack(page, {
+    "assets/test/items/composite.json": json({
+      model: { type: "composite", models: [model("test:item/first"), model("test:item/second")] },
+    }),
+    "assets/test/models/item/first.json": layer,
+    "assets/test/models/item/second.json": layer,
+  });
+  await page.getByRole("button", { name: /Input item/ }).click();
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message) {
+      if (message?.images?.has("#stalled")) return;
+      post.call(this, message);
+    };
+  });
+  await button(page, "Browse item models").click();
+  const composite = button(page, "test:composite");
+  await expect(composite.locator("img")).toHaveCount(2);
+  await page.clock.fastForward(30001);
+  await expect(composite.locator("img")).toHaveCount(0);
+  await expect(button(page, "test:ui/block").locator("img")).toHaveJSProperty("naturalWidth", 64);
 });
 
 test("a textured cube uses the GUI projection and retains all three shaded faces", async ({ page }) => {
