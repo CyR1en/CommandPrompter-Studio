@@ -5,6 +5,8 @@ const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ }
 const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
 const warnsBeforeLeaving = (page: Page) =>
   page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+const expectExitWarning = (page: Page, expected: boolean) =>
+  expect.poll(() => warnsBeforeLeaving(page)).toBe(expected);
 function blockStorage() {
   Object.defineProperty(window, "localStorage", {
     configurable: true,
@@ -80,12 +82,12 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
   await page.addInitScript(blockStorage);
   await page.goto("/studio/");
   await expect(notice(page)).toContainText("unavailable");
-  expect(await warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await button(page, "Dismiss storage notice").click();
   await button(page, "Load example presets").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await button(page, "Undo").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await button(page, "Configuration").click();
   await expect(notice(page)).toHaveCount(0);
   await page.getByLabel("Prompt prefix", { exact: true }).fill("Still editable");
@@ -103,16 +105,16 @@ test("deleting the only unsaved preset restores a clean blank library with stora
   await button(page, "New preset").click();
   await page.getByLabel("Preset ID", { exact: true }).fill("temporary");
   await button(page, "Create preset").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await button(page, "Options for temporary").first().click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await button(page, "Delete").click();
   await expect(page.getByRole("heading", { name: "Create your first preset" })).toBeVisible();
-  expect(await warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await button(page, "Undo").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await button(page, "Redo").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
 });
 
 test("clearing metadata from a saved empty library still needs an exit warning", async ({ page }) => {
@@ -125,9 +127,9 @@ test("clearing metadata from a saved empty library still needs an exit warning",
   await expect(page.getByRole("heading", { name: "Create your first preset" })).toBeVisible();
   await page.evaluate(blockStorage);
   await startBlank(page);
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await button(page, "Undo").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
 });
 
 test("a failed selection save only warns on exit if the preset data changed", async ({ page }) => {
@@ -139,18 +141,18 @@ test("a failed selection save only warns on exit if the preset data changed", as
   await failPresetWrites(page);
   await button(page, "Select enter_reason").click();
   await expect(notice(page)).toContainText("unavailable");
-  expect(await warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await button(page, "Select rename_item").click();
   const title = page.getByLabel("Window title", { exact: true });
   await title.fill("Unsaved");
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await button(page, "Undo").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await button(page, "Redo").click();
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await title.fill("Recovered");
   await expect(page.locator(".save-state:visible")).toContainText("Saved");
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
 });
 
 test("a failed selection save checks the library currently stored by other tabs", async ({
@@ -171,11 +173,11 @@ test("a failed selection save checks the library currently stored by other tabs"
   await failPresetWrites(page);
   await button(page, "Select enter_reason").click();
   await expect(notice(page)).toContainText("unavailable");
-  expect(await warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await title.fill("First tab");
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await other.evaluate(() => localStorage.clear());
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await button(page, "Select rename_item").click();
   await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("First tab");
 });
@@ -191,14 +193,14 @@ test("clearing a loaded library warns on exit if storage can no longer be read",
   await page.evaluate(blockStorage);
   await startBlank(page);
   await expect(notice(page)).toContainText("unavailable");
-  expect(await warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   await original.evaluate((storage) => {
     Object.defineProperty(window, "localStorage", { value: storage });
   });
   await button(page, "Undo").click();
   await expect(title).toHaveValue("Keep this copy");
   await expect(page.locator(".save-state:visible")).toContainText("Saved");
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
 });
 
 test("a missing key confirms a blank library but malformed storage leaves it unverified", async ({
@@ -209,13 +211,13 @@ test("a missing key confirms a blank library but malformed storage leaves it unv
   await button(page, "Load example presets").click();
   await failPresetWrites(page);
   await startBlank(page);
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
   const other = await context.newPage();
   await other.goto("/legal/");
   await other.evaluate(() => localStorage.removeItem("cmdp.studio.v1"));
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await expectExitWarning(page, false);
   await other.evaluate(() => localStorage.setItem("cmdp.studio.v1", "{"));
-  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
 });
 
 test("failed writes keep checking storage without parsing the same library per keystroke", async ({
@@ -249,7 +251,7 @@ test("failed writes keep checking storage without parsing the same library per k
   const { reads, parses } = await counts.jsonValue();
   expect(reads).toBeGreaterThanOrEqual(5);
   expect(parses).toBeLessThanOrEqual(1);
-  expect(await warnsBeforeLeaving(page)).toBe(true);
+  await expectExitWarning(page, true);
 });
 
 test("dismissing a YAML warning does not hide a later save failure in another file", async ({
