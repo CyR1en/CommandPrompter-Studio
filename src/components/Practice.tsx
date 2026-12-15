@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download } from "lucide-react";
 import { downloadFile } from "../download";
-import { exportText, maxBytes, reference } from "../model";
+import { bytes, exportText, maxBytes, reference } from "../model";
 import { PackProvider } from "../pack/PackContext";
 import { sampleFeedback, type SampleFeedback } from "../preview/answers";
 import { Item } from "../preview/Item";
@@ -42,14 +42,16 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
   const [feedback, reply] = useState<SampleFeedback>();
   const heading = useRef<HTMLHeadingElement>(null);
   const last = step === steps.length - 1;
-  const file = useMemo(
-    () => new Blob([exportText({ entries: [preset] })], { type: "application/json" }),
-    [preset],
-  );
-  const titleError = !preset.title.trim()
-    ? "Enter a window title."
-    : file.size > maxBytes
-      ? "Shorten the title to keep the example within 1 MiB."
+  const file = useMemo(() => {
+    // A title that fills the byte budget leaves no room for the rest of the preset.
+    if (preset.title.length >= maxBytes || bytes(preset.title) >= maxBytes) return;
+    const blob = new Blob([exportText({ entries: [preset] })], { type: "application/json" });
+    if (blob.size <= maxBytes) return blob;
+  }, [preset]);
+  const titleError = !file
+    ? "Shorten the title to keep the example within 1 MiB."
+    : !preset.title.trim()
+      ? "Enter a window title."
       : undefined;
 
   useLayoutEffect(() => {
@@ -84,6 +86,7 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
               </p>
               <TextField
                 label="Window title"
+                maxLength={maxBytes}
                 value={preset.title}
                 change={(title) => edit({ ...preset, title })}
                 error={titleError}
@@ -139,7 +142,7 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
               </p>
             </>
           )}
-          {last && (
+          {last && file && (
             <>
               <p>
                 Put the <strong>preset tag</strong> where the answer belongs. Once you install this

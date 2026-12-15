@@ -208,6 +208,32 @@ test("practice uses a real preview and exports an isolated, importable preset", 
   await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("My practice forge");
 });
 
+test("the tutorial rejects an oversized title before serializing the preset", async ({ page }) => {
+  await page.goto("/");
+  await start(page).click();
+  const dialog = tutorial(page);
+  const title = dialog.getByLabel("Window title");
+  await expect(title).toBeVisible();
+  const oversized = await page.evaluateHandle((limit) => {
+    const calls: number[] = [];
+    JSON.stringify = new Proxy(JSON.stringify, {
+      apply(stringify, receiver, args) {
+        const value = args[0]?.prompts?.[0]?.title;
+        if (value && new TextEncoder().encode(value).length >= limit) calls.push(value.length);
+        return Reflect.apply(stringify, receiver, args);
+      },
+    });
+    return calls;
+  }, maxBytes);
+  // Even WebKit's native 524,288-character input cap leaves this over the byte limit.
+  await title.fill("界".repeat(maxBytes + 1));
+  await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
+  await expect(dialog).toContainText(/shorten.*title.*1 MiB/i);
+  expect(await oversized.jsonValue()).toEqual([]);
+  await title.fill("Forge");
+  await expect(dialog.getByRole("button", { name: "Next" })).toBeEnabled();
+});
+
 test("the tutorial accepts a 1 MiB example and explains how to fix a larger one", async ({ page }) => {
   await page.goto("/");
   await start(page).click();
