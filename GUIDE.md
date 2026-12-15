@@ -1,11 +1,19 @@
 # CommandPrompter Studio guide
 
-[Open Studio](https://cmdp.cyr1en.dev) to build a `presets.json` library or [edit the two YAML files](#edit-configuration) for CommandPrompter 3.4.0.
+Choose **Open Studio** on the [home page](https://cmdp.cyr1en.dev/) to build a `presets.json` library or [edit the two YAML files](#edit-configuration) for CommandPrompter 3.4.0. Bookmark [the editor](https://cmdp.cyr1en.dev/studio/) to go straight to your workspace.
+
+Move your pointer or finger over the sky to light up stars. Tap the island to give the cube a lift. The play or pause button controls the whole scene, which starts still if your device requests reduced motion.
+
+## Try the guided tutorial
+
+Choose **Guided tutorial** on the home page or in the CommandPrompter menu in either workspace. Change the title and item on a practice anvil, submit a name in the preview and see how it replaces the preset tag in a command. Close the tutorial at any time with **Esc** or the close button.
+
+Practice stays separate from your local library and paired server. **Download this example** saves just the practice preset. **Open Studio** opens your regular workspace.
 
 ## Make a preset
 
-1. Choose **Presets**. **Import** your existing `presets.json` or open the CommandPrompter menu and choose **New blank library**. The first visit includes editable examples of each prompt.
-2. Use **New** to create an anvil, chat, sign, dialog, player picker, item picker or confirmation. The Actions tab creates a post-command, approval gate or conditional post-command.
+1. **Presets** starts empty. Choose **New preset** to create your first one, **Import file** to open an existing `presets.json`, or **Load example presets** to explore a sample library. Studio reopens saved work on your next visit.
+2. Choose an anvil, chat, sign, dialog, player picker, item picker or confirmation. The **Actions** tab creates a post-command, approval gate or conditional post-command. Use **New** to add another preset.
 3. Edit labels, item materials and layout under **General**. The palette formats selected text using MiniMessage. Use **Behavior** for validation, timeouts, flags, break conditions and an optional title.
 4. Try the interactive preview. Type in an anvil, hover a slot, submit the form or click **Test prompt** to fill the screen. Use the scene menu to select a sample world, use a screenshot or adjust the sample inventory.
 5. Copy the **Preset tag** to use it in a command, for example `/say <@rename_item>`. **JSON** edits a single definition. Choose **Apply JSON** or **Discard edits** before switching presets.
@@ -17,7 +25,7 @@ For a manual install, back up `plugins/CommandPrompterPaper/presets.json`, put t
 
 Use the Java Edition resource pack ZIP your server sends to players. The console command `cmdp studio` shares presets only. Studio cannot see which packs a player has loaded.
 
-To try it first, [download the sample ZIP](public/studio-demo.zip) and import it below. In the example **Rename Item** preset, expand **Input item**, leave **Item model** empty and set **Model data** to `42` for a green check, `43` for a red cross or `44` for a purple cube. You can also choose the icons by name on any material.
+To try it first, [download the sample ZIP](public/studio-demo.zip) and import it below. Create an **Anvil** preset, expand **Input item**, leave **Item model** empty and set **Model data** to `42` for a green check, `43` for a red cross or `44` for a purple cube. You can also choose the icons by name on any material.
 
 1. In the preview, click **Resource pack** or open the scene menu (**Preview settings**). Choose **Import resource pack** or drop a ZIP on the resource pack controls. You can also start from the browse button beside an item field.
 2. Open an anvil item or a player navigation button. Browse **Item model** for a named key such as `example:ui/accept`, or **Model data** for a number such as `42` on `PAPER`. Use keys and numbers defined by your pack. Choosing a variant for another material updates the related fields together. You can also enter the values directly.
@@ -31,12 +39,12 @@ Use a ZIP up to 128 MiB with `assets/` at its root or inside one enclosing folde
 
 ## Edit configuration
 
-Choose **Configuration** (**Config** on small screens). Each file starts with the plugin's first-run settings. If you have an existing server, import its files first to keep your customizations.
+Choose **Configuration** (**Config** on small screens). You can edit settings with an empty preset library. Studio starts with the plugin's first-run [config.yml](fixtures/config.yml) and [prompt-config.yml](fixtures/prompt-config.yml) and reopens each saved file independently. If you have an existing server, import its files first to keep your customizations.
 
-| File | What you can edit |
-| --- | --- |
-| `config.yml` | Prefix, language, timeout warnings, command lists, permissions, prompt delimiters, logging and Bedrock support |
-| `prompt-config.yml` | Prompt screens, player search, item models, input validators and custom screen mappings |
+| File                | What you can edit                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `config.yml`        | Prefix, language, timeout warnings, command lists, permissions, prompt delimiters, logging and Bedrock support |
+| `prompt-config.yml` | Prompt screens, player search, item models, input validators and custom screen mappings                        |
 
 1. Choose **Import**. Drop one or both YAML files, browse for them, or paste one file. Studio recognizes the settings and shows which local files it will replace. Review them before confirming.
 2. Select a section or press **/** to search by label, YAML path, permission or validator alias. Press **Enter** to open the first match. On phones, tap the section name to browse. In a list, press **Enter** to add a value or paste comma-separated values.
@@ -140,6 +148,7 @@ From this repository on the host, run `scripts/deploy.sh`. The script builds and
 ```sh
 docker compose -f /opt/stacks/cmdp/compose.yml ps
 curl --fail --head https://cmdp.cyr1en.dev/
+curl --fail --head https://cmdp.cyr1en.dev/studio/
 curl --fail --head https://cmdp.cyr1en.dev/legal/
 STUDIO_URL=https://cmdp.cyr1en.dev npm run test:e2e
 ```

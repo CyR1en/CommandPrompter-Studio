@@ -3,7 +3,7 @@ import { Archive, Check, Copy, Download, FileCog, FileUp, TriangleAlert } from "
 import { strToU8, zipSync } from "fflate";
 import { CodeBox, CodeEditor } from "../components/Canvas";
 import { Modal } from "../components/Controls";
-import { downloadFile } from "../components/StudioHeader";
+import { downloadFile } from "../download";
 import { bytes, maxBytes } from "../model";
 import { readYaml, type YamlFile } from "./document";
 import { filenames, type Filename } from "./fields";

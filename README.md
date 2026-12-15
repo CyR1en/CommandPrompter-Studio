@@ -5,12 +5,14 @@
 <h1 align="center">CommandPrompter Studio</h1>
 
 <p align="center">
-  <a href="https://cmdp.cyr1en.dev"><img alt="Open Studio" src="https://img.shields.io/badge/Open_Studio-79edb4?style=for-the-badge"></a>
+  <a href="https://cmdp.cyr1en.dev/studio/"><img alt="Open Studio" src="https://img.shields.io/badge/Open_Studio-79edb4?style=for-the-badge"></a>
   <a href="https://cyr1en.gitbook.io/commandprompter/"><img alt="CommandPrompter docs" src="https://img.shields.io/badge/GitBook-docs-7dc4e4?style=for-the-badge&amp;logo=gitbook&amp;labelColor=363a4f"></a>
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-91d7e3?style=for-the-badge&amp;labelColor=363a4f"></a>
 </p>
 
 [CommandPrompter Studio](https://cmdp.cyr1en.dev) is a visual editor for [CommandPrompter](https://github.com/CyR1en/CommandPrompter). Build Minecraft prompts in **Presets** and tune `config.yml` and `prompt-config.yml` in **Configuration**.
+
+New to Studio? Choose **Guided tutorial** on the [home page](https://cmdp.cyr1en.dev/) to customize a prompt, answer it as a player and try the answer in a command.
 
 ## Features
 
@@ -18,7 +20,7 @@
 - **[Resource packs](./GUIDE.md#preview-a-resource-pack)** — Open a Java Edition ZIP locally and try named item models and custom model data in the preview.
 - **Visual editing** — Pick items, format text and configure what happens after a player answers.
 - **[Configuration](./GUIDE.md#edit-configuration)** — Search both files, change settings visually or edit YAML. Review changes and download either file or a ZIP with both.
-- **Preset libraries** — Import `presets.json`, check for errors and download one preset or the entire library.
+- **Preset libraries** — Start empty, load examples or import `presets.json`. Check for errors and download one preset or the entire library.
 - **Server editing** — [Pair your browser](./GUIDE.md#edit-a-server) to publish presets. Configuration files stay local until you install the downloads on your server.
 - **Local saves** — Each configuration file and your local preset library have independent saves and undo histories.
 

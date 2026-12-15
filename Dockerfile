@@ -19,6 +19,7 @@ COPY scripts/*.mjs scripts/
 COPY fixtures fixtures/
 RUN --mount=type=cache,target=/studio/.cache npm run prepare:assets
 COPY index.html tsconfig.json vite.config.ts ./
+COPY studio studio/
 COPY legal legal/
 COPY public public/
 COPY src src/

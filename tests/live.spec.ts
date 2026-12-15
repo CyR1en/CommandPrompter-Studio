@@ -28,7 +28,7 @@ test("opening, changing or pasting an invitation waits for agreement before cont
   const token = "a".repeat(32);
   const terms = modal(page).getByRole("checkbox", { name: "I agree to the Terms of Service" });
   await page.goto("/#live=" + token);
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/studio/");
   await expect(modal(page)).toContainText("one-time link is ready");
   await expect(modal(page)).not.toContainText(token);
   await expect(button(page, "Continue")).toBeDisabled();
@@ -51,13 +51,13 @@ test("opening, changing or pasting an invitation waits for agreement before cont
     location.hash = "live=" + token;
   }, token);
   await expect(terms).toBeVisible();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/studio/");
   expect(connections).toBe(0);
   await agreeAndContinue(page);
   await expect(modal(page).getByRole("alert")).toContainText("already used");
   expect(connections).toBe(1);
   const pasted = field(page, "Paste the one-time link");
-  await pasted.fill(page.url() + "#live=" + token);
+  await pasted.fill(new URL(page.url()).origin + "/#live=" + token);
   await pasted.press("Enter");
   await expect(button(page, "Continue")).toBeDisabled();
   expect(connections).toBe(1);
@@ -70,7 +70,7 @@ test("opening, changing or pasting an invitation waits for agreement before cont
 test("connect guide rejects foreign links and fits narrow touch screens", async ({ page }) => {
   let connections = 0;
   page.on("websocket", () => connections++);
-  await page.goto("/");
+  await page.goto("/studio/");
   for (const width of [280, 320, 390, 480, 561, 850, 1081, 1366]) {
     await page.setViewportSize({ width, height: 740 });
     await button(page, "Connect server").click();
@@ -90,12 +90,12 @@ test("connect guide rejects foreign links and fits narrow touch screens", async 
   await expect(modal(page).getByRole("alert")).toContainText("complete link");
   await expect(modal(page).getByRole("checkbox")).not.toBeChecked();
   const replacement = field(page, "Paste the one-time link");
-  await replacement.fill(page.url() + "#live=" + "b".repeat(32));
+  await replacement.fill(new URL(page.url()).origin + "/#live=" + "b".repeat(32));
   await replacement.press("Enter");
   await expect(button(page, "Continue")).toBeDisabled();
   expect(connections).toBe(0);
   await button(page, "Cancel").click();
-  await expect(button(page, "Select rename_item")).toBeVisible();
+  await expect(button(page, "New preset")).toBeVisible();
 });
 
 test.describe("isolated live server", () => {
@@ -144,7 +144,8 @@ test.describe("isolated live server", () => {
     }
     try {
       const original = raw();
-      await page.goto("/");
+      await page.goto("/studio/");
+      await button(page, "Load example presets").click();
       await field(page, "Window title").fill("Local only");
       await expect.poll(() => local(page)).toContain("Local only");
       const localWork = await local(page);

@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
       console.error("Content policy blocked", event.violatedDirective, event.blockedURI),
     );
   });
-  await page.goto("/");
+  await page.goto("/studio/");
   await button(page, "Configuration").click();
   await expect(field(page, "Prompt prefix")).toBeVisible();
 });
@@ -41,6 +41,9 @@ async function download(page: Page, info: TestInfo, filename: string) {
 test("changes stay with the correct config and never replace the preset library", async ({
   page,
 }, info) => {
+  await button(page, "Presets").click();
+  await button(page, "Load example presets").click();
+  await button(page, "Configuration").click();
   const saved = () => page.evaluate(() => localStorage.getItem("cmdp.studio.v1"));
   const library = await saved();
   await field(page, "Prompt prefix").fill("<aqua>[Luna]</aqua> ");
@@ -422,6 +425,7 @@ test("local configuration informs preset samples and tags without rewriting pres
     ]);
   await button(page, "Replace both files").click();
   await button(page, "Presets").click();
+  await button(page, "Load example presets").click();
   await expect(page.locator(".reference code")).toHaveText("[@rename_item]");
   await expect(button(page.locator(".stage"), "Amethyst Shard")).toBeVisible();
   await expect(page.locator(".stage .mc-title").first()).not.toContainText("Custom");

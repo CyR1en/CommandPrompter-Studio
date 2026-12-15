@@ -3,7 +3,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { Check, CircleAlert, FilePlus2, HardDrive, Plus, RotateCcw, Upload, X } from "lucide-react";
-import { downloadFile, StudioHeader, useNarrowLayout } from "./components/StudioHeader";
+import { downloadFile } from "./download";
+import { StudioHeader, useNarrowLayout } from "./components/StudioHeader";
 import { Canvas, type CodeDraft } from "./components/Canvas";
 import { Confirm, ExportFile, ImportFile, NewPreset, Shortcuts } from "./components/Dialogs";
 import { Inspector } from "./components/Inspector";
@@ -175,6 +176,10 @@ export default function App({ invitation }: { invitation?: string }) {
     downloadFile("presets.json", new Blob([text], { type: "application/json" }));
     done("Exported presets.json");
   };
+  const loadExamples = () => {
+    ws.replace(starter());
+    done("Example presets loaded");
+  };
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => notify(undefined), toast.error ? 5000 : 2400);
@@ -199,14 +204,14 @@ export default function App({ invitation }: { invitation?: string }) {
     return () => window.clearTimeout(timer);
   }, [intro, active]);
   useEffect(() => {
-    if (!dirty && !live.dirty) return;
+    if (!dirty && !live.dirty && local.saved) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, live.dirty]);
+  }, [dirty, live.dirty, local.saved]);
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (
@@ -313,9 +318,12 @@ export default function App({ invitation }: { invitation?: string }) {
                   <FilePlus2 />
                   New blank library
                 </Menu.Item>
-                <Menu.Item className="menu-item" onSelect={() => open("restore")}>
+                <Menu.Item
+                  className="menu-item"
+                  onSelect={() => (active ? open("restore") : loadExamples())}
+                >
                   <RotateCcw />
-                  Restore examples
+                  Load example presets
                 </Menu.Item>
               </>
             }
@@ -382,27 +390,27 @@ export default function App({ invitation }: { invitation?: string }) {
               </>
             ) : (
               <main className="empty">
-                <img src="/mark.svg" width={54} height={54} alt="" />
-                <h1>Start a preset library</h1>
-                <p>Create your first prompt or import your server’s presets.json.</p>
+                <span className="empty-art" aria-hidden="true">
+                  <img src="/minecraft/command_block.png" alt="" />
+                  <img src="/minecraft/writable_book.png" alt="" />
+                  <img src="/minecraft/spyglass.png" alt="" />
+                </span>
+                <h1>Create your first preset</h1>
+                <p>
+                  Build a prompt or import your server’s <code>presets.json</code>.
+                </p>
                 <div>
-                  <button className="secondary" onClick={() => open("import")}>
-                    <Upload size={16} />
-                    Import
-                  </button>
                   <button className="primary" onClick={() => create(false)}>
                     <Plus size={16} />
                     New preset
                   </button>
+                  <button className="secondary" onClick={() => open("import")}>
+                    <Upload size={16} />
+                    Import file
+                  </button>
                 </div>
-                <button
-                  className="link"
-                  onClick={() => {
-                    ws.replace(starter());
-                    done("Examples restored");
-                  }}
-                >
-                  Explore example presets
+                <button className="link" onClick={loadExamples}>
+                  Load example presets
                 </button>
               </main>
             )}
@@ -492,14 +500,11 @@ export default function App({ invitation }: { invitation?: string }) {
       )}
       {panel === "restore" && (
         <Confirm
-          name="Restore examples?"
+          name="Load example presets?"
           description="The example library will replace your current presets. You can undo until you reload the page."
           close={close}
-          button="Restore examples"
-          done={() => {
-            ws.replace(starter());
-            done("Examples restored");
-          }}
+          button="Load examples"
+          done={loadExamples}
         />
       )}
       <ServerDialogs

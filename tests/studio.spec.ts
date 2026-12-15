@@ -10,6 +10,7 @@ const button = (p: Page | Locator, name: string) => p.getByRole("button", { name
 const select = (p: Page, id: string) => button(p, "Select " + id).click();
 const editor = (p: Page | Locator, name: string) => p.getByLabel(name, { exact: true });
 const modal = (p: Page) => p.getByRole("dialog");
+const sampleResult = (page: Page) => page.locator(".sample-result").getByRole("status");
 
 test.beforeEach(async ({ page }) => {
   const list: string[] = [];
@@ -23,7 +24,8 @@ test.beforeEach(async ({ page }) => {
       console.error("Content policy blocked", event.violatedDirective, event.blockedURI);
     });
   });
-  await page.goto("/");
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
   await expect(page.getByRole("heading", { name: "Rename Item" })).toBeVisible();
 });
 test.afterEach(async ({ page }) => {
@@ -64,10 +66,10 @@ test("live anvil, material picker, input validation and local reload", async ({ 
   await page.getByRole("combobox", { name: "Answer type" }).click();
   await page.getByRole("option", { name: "Integer" }).click();
   await editor(page, "Sample anvil answer").press("Enter");
-  await expect(page.getByRole("status")).toContainText("valid integer");
+  await expect(sampleResult(page)).toContainText("valid integer");
   await editor(page, "Sample anvil answer").fill("27");
   await button(page, "Paper").click();
-  await expect(page.getByRole("status")).toContainText("27");
+  await expect(sampleResult(page)).toContainText("27");
   await page.reload();
   await expect(editor(page, "Initial text")).toHaveValue("Aurelia");
   await expect(page.getByText("Amethyst Shard", { exact: true })).toBeVisible();
@@ -172,7 +174,7 @@ test("moving a preset or deleting an earlier entry keeps only the active sample"
 test("start a blank document, create, duplicate, delete, and export only the selection", async ({
   page,
 }, info) => {
-  await button(page, "Workspace options").click();
+  await button(page, "CommandPrompter workspace options").click();
   await page.getByRole("menuitem", { name: "New blank library" }).click();
   await button(page, "Start blank").click();
   await button(page, "New preset").click();
@@ -224,13 +226,13 @@ test("test every prompt, including chat, sign answers, paged controls and dialog
   await expect(page.getByRole("tooltip")).toHaveText("Click to cancel");
   await editor(page, "Sample chat answer").fill("away");
   await editor(page, "Sample chat answer").press("Enter");
-  await expect(page.getByRole("status")).toContainText("away");
+  await expect(sampleResult(page)).toContainText("away");
   await editor(page, "Sample chat answer").fill("back");
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(sampleResult(page)).toHaveCount(0);
   await select(page, "set_home");
   await editor(page, "Sample sign line 1").fill("Meadow");
   await button(page, "Done").click();
-  await expect(page.getByRole("status")).toContainText("Meadow");
+  await expect(sampleResult(page)).toContainText("Meadow");
   await select(page, "create_warp");
   await editor(page, "Confirm tooltip").fill("<aqua>Save this warp</aqua>");
   await button(page, "Create").hover();
@@ -245,10 +247,10 @@ test("test every prompt, including chat, sign answers, paged controls and dialog
   await expect(editor(modal(page), "Warp name")).toHaveValue("Bay");
   await button(modal(page), "Create").click();
   await button(modal(page), "Exit full screen").click();
-  await expect(page.getByRole("status")).toContainText("Bay · Friends · 25");
+  await expect(sampleResult(page)).toContainText("Bay · Friends · 25");
   await select(page, "select_player");
   await button(page, "Alex").click();
-  await expect(page.getByRole("status")).toContainText("Alex");
+  await expect(sampleResult(page)).toContainText("Alex");
   await page
     .locator(".mc-window")
     .getByRole("button", { name: /Search/ })
@@ -259,10 +261,10 @@ test("test every prompt, including chat, sign answers, paged controls and dialog
   await expect(button(page, "Alex")).toHaveCount(0);
   await select(page, "choose_item");
   await button(page, "Stone").click();
-  await expect(page.getByRole("status")).toContainText("minecraft:stone");
+  await expect(sampleResult(page)).toContainText("minecraft:stone");
   await select(page, "confirm_trade");
   await button(page, "Accept").click();
-  await expect(page.getByRole("status")).toContainText("Confirmed");
+  await expect(sampleResult(page)).toContainText("Confirmed");
   await select(page, "send_message");
   await expect(page.locator(".sample-action code")).toContainText("msg Steve");
 });
@@ -298,10 +300,10 @@ test("switch scenes, zoom, use an intro title and try the full screen", async ({
   await button(page, "JSON").click();
   await button(page, "Back to preview").click();
   await expect(editor(page, "Sample anvil answer")).toHaveValue("Sky");
-  await expect(page.getByRole("status")).toContainText("Sky");
+  await expect(sampleResult(page)).toContainText("Sky");
   await button(page, "Reset preview").click();
   await expect(editor(page, "Sample anvil answer")).toHaveValue("Excalibur");
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(sampleResult(page)).toHaveCount(0);
 });
 
 test.describe("touch navigation", () => {
@@ -366,12 +368,12 @@ test.describe("touch navigation", () => {
     const input = editor(page, "Sample chat answer");
     await input.fill("Landscape");
     await input.press("Enter");
-    await expect(page.getByRole("status")).toContainText("Landscape");
+    await expect(sampleResult(page)).toContainText("Landscape");
     await expect(input).toBeInViewport({ ratio: 0.99 });
     await button(page, "Browse presets").tap();
     await select(page, "create_warp");
     await button(page, "Create").tap();
-    await expect(page.getByRole("status")).toBeVisible();
+    await expect(sampleResult(page)).toBeVisible();
     await expect(page.locator(".mc-footer")).toBeInViewport({ ratio: 0.99 });
   });
 });
@@ -407,7 +409,7 @@ test("phone layout has no sideways scrolling and supports drawer navigation", as
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
       .toBe(0);
-    const project = await button(page, "Workspace options").boundingBox();
+    const project = await button(page, "CommandPrompter workspace options").boundingBox();
     const undo = await button(page, "Undo").boundingBox();
     expect(project!.x + project!.width, "Workspace menu at " + width).toBeLessThanOrEqual(undo!.x);
   }
@@ -752,7 +754,7 @@ test("dialog builder changes the sample, reorders inputs and exports action butt
   await page.getByRole("combobox", { name: "Layout" }).click();
   await page.getByRole("option", { name: "Action buttons" }).click();
   await button(page.getByRole("main"), "Travel").click();
-  await expect(page.getByRole("status")).toContainText("Sample answer · travel");
+  await expect(sampleResult(page)).toContainText("Sample answer · travel");
   await button(page, "Export").click();
   await button(page, "Selected preset only").click();
   const result = await download(page, info, "actions.json");

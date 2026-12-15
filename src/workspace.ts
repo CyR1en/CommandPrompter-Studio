@@ -7,7 +7,12 @@ import { starter, templates, uniqueId } from "./templates";
 
 export type Page = { lib: Library; index: number; entryKeys: number[] };
 const storageKey = "cmdp.studio.v1";
-const persisted = z.object({ doc: fileSchema, index: z.int(), id: z.string().optional() });
+const persisted = z.object({
+  version: z.int().default(1),
+  doc: fileSchema,
+  index: z.int(),
+  id: z.string().optional(),
+});
 
 // Keys belong to editor history only. IDs are editable and can temporarily collide.
 let nextKey = 0;
@@ -38,7 +43,17 @@ function initial(): Page {
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw) {
-      const { doc, index, id } = persisted.parse(JSON.parse(raw));
+      const { version, doc, index, id } = persisted.parse(JSON.parse(raw));
+      // Earlier releases saved this selection on first visit, even without an edit.
+      // Leave that record untouched until the user makes a change in this tab.
+      if (
+        version === 1 &&
+        index === 0 &&
+        id === templates.anvil.id &&
+        equal(doc, serialize(starter()))
+      ) {
+        return workspacePage({ entries: [] });
+      }
       const lib = library(doc);
       const byId = lib.entries.findIndex((p) => p.id === id);
       return workspacePage(lib, byId >= 0 ? byId : lib.entries[index] ? index : 0);
@@ -46,7 +61,7 @@ function initial(): Page {
   } catch {
     /* e.g. storage restricted by the browser */
   }
-  return workspacePage(starter());
+  return workspacePage({ entries: [] });
 }
 
 export function useWorkspace(persist = true) {
@@ -65,7 +80,10 @@ export function useWorkspace(persist = true) {
         firstLoad.current = false;
         if (localStorage.getItem(storageKey) !== null) return;
       }
-      localStorage.setItem(storageKey, JSON.stringify({ doc: serialize(lib), index, id: active?.id }));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ version: 2, doc: serialize(lib), index, id: active?.id }),
+      );
       setSaved(true);
     } catch {
       setSaved(false);

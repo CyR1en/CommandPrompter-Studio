@@ -27,14 +27,15 @@ test.describe("public legal page", () => {
     await reader.close();
     await nav.getByRole("link", { name: "Privacy Policy" }).click();
     await expect(page).toHaveURL("/legal/#privacy");
-    await expect(page.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/studio/");
   });
 });
 
 test("the storage notice allows editing and remembers dismissal across workspaces", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/studio/");
   await expect(notice(page)).toBeInViewport();
   await expect(notice(page).getByRole("link")).toHaveAttribute("href", "/legal/#storage");
+  await button(page, "Load example presets").click();
   await page.getByLabel("Window title", { exact: true }).fill("Local before dismissal");
   await button(page, "Configuration").click();
   await expect(notice(page)).toBeVisible();
@@ -58,7 +59,7 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
       },
     });
   });
-  await page.goto("/");
+  await page.goto("/studio/");
   await expect(notice(page)).toContainText("unavailable");
   await button(page, "Dismiss storage notice").click();
   await button(page, "Configuration").click();
@@ -73,7 +74,8 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
 test("dismissing a YAML warning does not hide a later save failure in another file", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
   await button(page, "Configuration").click();
   await page.evaluate(() => {
     const store = Storage.prototype.setItem;
@@ -115,13 +117,14 @@ test("reading the policy leaves editor storage and pairing alone", async ({ page
 });
 
 test("workspace menu opens policies by keyboard without disturbing a draft", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/studio/");
   await expect(legal(page)).toBeInViewport();
+  await button(page, "Load example presets").click();
   await button(page, "JSON").click();
   const draft = page.getByLabel("Preset JSON", { exact: true });
   await draft.fill('{"id":"unfinished"');
   await expect(button(page, "Export")).toBeDisabled();
-  await button(page, "Workspace options").press("Enter");
+  await button(page, "CommandPrompter workspace options").press("Enter");
   await expect(page.getByRole("menuitem", { name: "New blank library" })).toHaveCount(0);
   const privacy = page.getByRole("menuitem", { name: /Privacy Policy/ });
   await expect(privacy).toHaveAttribute("href", "/legal/#privacy");
@@ -162,7 +165,7 @@ test.describe("touch navigation", () => {
   });
 
   test("both drawers and the pairing dialog link to the legal page", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/studio/");
     await expect(button(page, "Dismiss storage notice")).toBeInViewport({ ratio: 1 });
     await button(page, "Browse presets").tap();
     await expect(legal(page)).toBeInViewport();
