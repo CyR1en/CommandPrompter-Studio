@@ -37,6 +37,21 @@ const skyEdges = (page: Page) =>
 
 const scene = (page: Page) => Promise.all([islandFrame(page), skyEdges(page)]);
 
+// Media changes arrive on the browser's own clock, even when animation frames are mocked.
+async function changeMotion(page: Page, reducedMotion: "reduce" | "no-preference") {
+  const change = await page.evaluateHandle(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    return {
+      delivered: new Promise<void>((resolve) =>
+        media.addEventListener("change", () => resolve(), { once: true }),
+      ),
+    };
+  });
+  await page.emulateMedia({ reducedMotion });
+  await change.evaluate(({ delivered }) => delivered);
+  await change.dispose();
+}
+
 test.describe("static home page", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -84,6 +99,11 @@ test("the island pauses by keyboard, during the tutorial and when reduced motion
   const paused = await scene(page);
   await page.clock.runFor(400);
   expect(await scene(page)).toEqual(paused);
+  await changeMotion(page, "reduce");
+  await changeMotion(page, "no-preference");
+  await page.clock.runFor(400);
+  expect(await scene(page)).toEqual(paused);
+  await expect(motion(page)).toHaveAccessibleName("Play island animation");
   await motion(page).press("Space");
   await expect.poll(() => scene(page)).not.toEqual(paused);
 
@@ -94,12 +114,12 @@ test("the island pauses by keyboard, during the tutorial and when reduced motion
   expect(await scene(page)).toEqual(covered);
   await page.keyboard.press("Escape");
   await expect.poll(() => scene(page)).not.toEqual(covered);
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await changeMotion(page, "reduce");
   await expect(motion(page)).toHaveAccessibleName("Play island animation");
   const still = await scene(page);
   await page.clock.runFor(400);
   expect(await scene(page)).toEqual(still);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await changeMotion(page, "no-preference");
   await expect(motion(page)).toHaveAccessibleName("Pause island animation");
   await expect.poll(() => scene(page)).not.toEqual(still);
   expect(await storage(page)).toEqual(["{}", "{}"]);
@@ -306,6 +326,7 @@ test.describe("touch screens", () => {
   test("reduced motion keeps the original illustration until the visitor chooses play", async ({
     page,
   }) => {
+    await page.clock.install();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(motion(page)).toHaveAccessibleName("Play island animation");
@@ -315,6 +336,10 @@ test.describe("touch screens", () => {
     await expect(motion(page)).toHaveAccessibleName("Pause island animation");
     await motion(page).tap();
     await expect(motion(page)).toHaveAccessibleName("Play island animation");
+    const paused = await scene(page);
+    await changeMotion(page, "no-preference");
+    await page.clock.runFor(400);
+    expect(await scene(page)).toEqual(paused);
   });
 
   test("both entry choices and tutorial navigation fit small and rotated screens", async ({ page }) => {

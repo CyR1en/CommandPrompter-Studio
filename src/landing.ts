@@ -44,7 +44,8 @@ function startIsland() {
   const landing = document.querySelector<HTMLElement>(".landing")!;
   const toggle = document.querySelector<HTMLButtonElement>(".island-motion")!;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let playing = !reduced.matches;
+  type Playback = "playing" | "paused" | "interrupted";
+  let playback: Playback = reduced.matches ? "paused" : "playing";
   let visible = false;
   let request = 0;
   let last = 0;
@@ -67,13 +68,14 @@ function startIsland() {
     cancelAnimationFrame(request);
     sky.release();
     last = 0;
-    if (playing && visible && !document.hidden && landing.ariaHidden !== "true") {
+    if (playback === "playing" && visible && !document.hidden && landing.ariaHidden !== "true") {
       request = requestAnimationFrame(frame);
     }
   }
 
-  function setPlaying(value: boolean) {
-    playing = value;
+  function setPlayback(value: Playback) {
+    playback = value;
+    const playing = playback === "playing";
     toggle.title = toggle.ariaLabel = playing ? "Pause island animation" : "Play island animation";
     toggle
       .querySelector("path")!
@@ -88,7 +90,7 @@ function startIsland() {
   layout.observe(canvas);
   layout.observe(skyCanvas);
   function point(event: PointerEvent) {
-    if (playing) sky.point(event);
+    if (playback === "playing") sky.point(event);
   }
   skyCanvas.addEventListener("pointerdown", point, { passive: true });
   skyCanvas.addEventListener("pointermove", point, { passive: true });
@@ -96,7 +98,7 @@ function startIsland() {
   skyCanvas.addEventListener("pointercancel", sky.release);
   // A completed tap wakes the cube. Native scrolling cancels the tap.
   skyCanvas.addEventListener("click", () => {
-    if (playing && time - tapped > 1.1) tapped = time;
+    if (playback === "playing" && time - tapped > 1.1) tapped = time;
   });
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -105,8 +107,11 @@ function startIsland() {
   // Radix hides the landing page from assistive technology while the tutorial is open.
   new MutationObserver(sync).observe(landing, { attributeFilter: ["aria-hidden"] });
   document.addEventListener("visibilitychange", sync);
-  reduced.addEventListener("change", () => setPlaying(!reduced.matches));
-  toggle.addEventListener("click", () => setPlaying(!playing));
-  setPlaying(playing);
+  reduced.addEventListener("change", () => {
+    if (reduced.matches && playback === "playing") setPlayback("interrupted");
+    else if (!reduced.matches && playback === "interrupted") setPlayback("playing");
+  });
+  toggle.addEventListener("click", () => setPlayback(playback === "playing" ? "paused" : "playing"));
+  setPlayback(playback);
   toggle.hidden = false;
 }
