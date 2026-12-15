@@ -196,6 +196,7 @@ test("history merges a continuous edit to one field and keeps at most 80 undo st
 test("sample answers sanitize formatting and validate individual form rows", () => {
   const integer = { ...templates.chat, behavior: { answer_type: "INTEGER" as const } };
   assert.equal(sampleFeedback(integer, "&a{91}").text, "Sample answer · 91");
+  assert.deepEqual(sampleFeedback(integer, "&a{91}").answers, ["91"]);
   for (const s of ["+5", "3.0", "2147483648", "-2147483649", "１２３"]) {
     assert.equal(sampleFeedback(integer, s).status, "error");
   }
