@@ -1,0 +1,275 @@
+.modal.tutorial {
+  --inset: 26px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: min(870px, calc(100vw - 36px));
+  padding: 0;
+  border-color: #334053;
+  border-radius: 20px;
+  background: #111a28;
+}
+.tutorial-header,
+.lesson-footer {
+  flex: none;
+}
+.tutorial-header,
+.tutorial-header h2,
+.lesson-progress,
+.lesson-progress div,
+.lesson-items,
+.lesson-response,
+.lesson-download,
+.lesson-footer,
+.lesson-footer > div,
+.lesson-footer a {
+  display: flex;
+  align-items: center;
+}
+.tutorial-header {
+  justify-content: space-between;
+  padding: 15px var(--inset);
+  border-bottom: 1px solid #c0dbff1a;
+}
+.tutorial-header h2 {
+  gap: 10px;
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  font-weight: 570;
+  outline: none;
+}
+.tutorial-header h2 svg,
+.lesson-command span,
+.lesson-download {
+  color: var(--mint);
+}
+.tutorial-header .icon-button {
+  width: 40px;
+  height: 40px;
+  margin: -5px -8px -5px 0;
+}
+.lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  gap: 30px;
+  padding: var(--inset);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lesson-copy {
+  align-self: safe center;
+  overflow-wrap: anywhere;
+}
+.lesson-progress {
+  font: 540 12px var(--mono);
+  color: var(--mint);
+  gap: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+}
+.lesson-progress div {
+  gap: 4px;
+}
+.lesson-progress i {
+  height: 3px;
+  width: 24px;
+  border-radius: 3px;
+  background: #ffffff26;
+}
+.lesson-progress .filled {
+  background: currentColor;
+}
+.lesson-copy h3 {
+  font-size: 26px;
+  font-weight: 610;
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+  margin-top: 16px;
+  outline: none;
+}
+.lesson-copy p {
+  color: #b7c2d4;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+.lesson-copy strong {
+  font-weight: 570;
+  color: #eff5ff;
+}
+.lesson-copy .control {
+  margin-top: 20px;
+}
+.lesson-copy .field,
+.lesson-items button,
+.lesson-response,
+.lesson-command {
+  background: #0a1220;
+  border: 1px solid #334053;
+  border-radius: 9px;
+}
+.lesson-copy .field:focus-within,
+.lesson-items button:hover {
+  border-color: #738ba7;
+}
+.lesson-copy .field input {
+  min-height: 40px;
+}
+.lesson-items {
+  gap: 9px;
+}
+.lesson-items button {
+  display: grid;
+  place-items: center;
+  width: 47px;
+  height: 44px;
+}
+.lesson-items button[aria-pressed="true"] {
+  border-color: var(--mint);
+  background: #79edb417;
+}
+.lesson-preview {
+  display: flex;
+  min-height: 380px;
+}
+.lesson-preview.testing .mc-anvil-field {
+  outline: 1px solid var(--mint);
+  box-shadow:
+    0 0 0 2px #183a30,
+    0 0 6px var(--mint);
+}
+.lesson-preview .minecraft .mc-anvil-field:focus-within {
+  outline: 1px solid white;
+}
+.lesson-command,
+.lesson-response {
+  gap: 9px;
+  padding: 16px;
+  color: #dfe8f6;
+  margin: 19px 0;
+}
+.lesson-command code {
+  display: block;
+}
+.lesson-command code + code {
+  color: #b7c2d4;
+  margin-top: 7px;
+}
+.lesson-response svg {
+  color: var(--mint);
+}
+.lesson-download {
+  font-weight: 530;
+  gap: 8px;
+  margin-top: 10px;
+  min-height: 36px;
+}
+.lesson-download:hover {
+  text-decoration: underline;
+}
+.lesson-footer {
+  padding: 17px var(--inset);
+  border-top: 1px solid #c0dbff1a;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lesson-footer span {
+  color: #a6b5ca;
+  font-size: 13px;
+}
+.lesson-footer > div {
+  margin-left: auto;
+  gap: 10px;
+}
+.tutorial .lesson-footer button,
+.lesson-footer a {
+  font-size: 14px;
+  height: 40px;
+  padding-inline: 17px;
+}
+.lesson-footer a {
+  font-weight: 610;
+  background: var(--mint);
+  color: #102d20;
+  white-space: nowrap;
+  gap: 8px;
+  border-radius: 8px;
+}
+.lesson-footer a:hover {
+  background: #96f5c3;
+}
+@media (max-height: 600px) {
+  .modal.tutorial {
+    --inset: 16px;
+    max-height: calc(100dvh - 2 * max(6px, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  }
+  .tutorial .tutorial-header,
+  .tutorial .lesson-footer {
+    padding-block: 6px;
+  }
+  .lesson {
+    gap: 16px;
+  }
+  .lesson-preview {
+    min-height: 210px;
+  }
+  .lesson-copy h3 {
+    font-size: 22px;
+    margin-top: 7px;
+  }
+  .lesson-copy p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .lesson-copy .control,
+  .lesson-copy p,
+  .lesson-command,
+  .lesson-response {
+    margin-block: 7px 0;
+  }
+}
+@media (max-width: 750px) and (min-height: 541px), (max-width: 539px) {
+  .modal.tutorial {
+    --inset: 18px;
+    width: min(480px, calc(100vw - 24px));
+  }
+  .lesson {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    gap: 18px;
+  }
+  .lesson-copy h3 {
+    font-size: 23px;
+    margin-top: 10px;
+  }
+  .lesson-copy p,
+  .lesson-copy .control {
+    margin-top: 11px;
+  }
+  .lesson-preview {
+    height: clamp(182px, 33dvh, 360px);
+    min-height: 0;
+  }
+  .tutorial-header,
+  .lesson-footer {
+    padding-block: 11px;
+  }
+  .lesson-footer span {
+    width: 100%;
+    font-size: 12px;
+  }
+  .lesson-footer > div {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .lesson-footer .primary {
+    margin-left: auto;
+  }
+}
+@media (max-width: 330px) {
+  .tutorial .lesson-footer button,
+  .lesson-footer a {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+}

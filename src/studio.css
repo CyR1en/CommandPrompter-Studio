@@ -556,35 +556,104 @@ kbd {
 .empty {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   text-align: center;
   grid-column: 2/-1;
-  padding: 36px;
+  padding: 24px 12px;
+  overflow: auto;
+  background: radial-gradient(ellipse 420px 310px at 50% 41%, #74f6b40a, transparent);
+}
+.empty-art {
+  display: flex;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 19px;
+}
+.empty-art::before {
+  content: "";
+  position: absolute;
+  inset-block: -70px;
+  left: 50%;
+  width: min(430px, 95vw);
+  transform: translateX(-50%);
+  z-index: -1;
+  background: radial-gradient(#95d0b541 1px, transparent 1.2px) center / 16px 16px;
+  mask-image: radial-gradient(ellipse, black 16%, transparent 70%);
+}
+.empty-art img {
+  image-rendering: pixelated;
+  width: 64px;
+  height: 64px;
+  padding: 15px;
+  border: 1px solid #41464c;
+  border-radius: 15px;
+  background: linear-gradient(#2b3035, #1e2126);
+  box-shadow: 0 9px 22px #0004;
+  transform: translateY(8px) rotate(-13deg);
+}
+.empty-art img:nth-child(2) {
+  z-index: 1;
+  width: 80px;
+  height: 80px;
+  margin-inline: -9px;
+  transform: none;
+  border-radius: 18px;
+  border-color: #487763;
+  background: linear-gradient(#28483e, #1a302a);
+  box-shadow:
+    0 10px 24px #05090888,
+    inset 0 1px #b3ffdf30;
+}
+.empty-art img:last-child {
+  transform: translateY(8px) rotate(13deg);
 }
 .empty h1 {
-  font-size: 24px;
-  letter-spacing: -0.8px;
-  font-weight: 610;
+  font-size: clamp(22px, 4vw, 29px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 620;
 }
 .empty p {
   color: var(--muted);
-  margin-top: -10px;
+  text-wrap: balance;
+}
+.empty code {
+  font-size: 0.94em;
+  color: #c4cad2;
 }
 .empty > div {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 15px;
+}
+.empty > div button {
+  height: 42px;
+  padding-inline: clamp(10px, 4vw, 19px);
+  font-size: 14px;
 }
 .empty .link {
   font-size: 13px;
-  margin-top: 6px;
+  min-height: 36px;
 }
 .empty .link:hover {
   text-decoration: underline;
+}
+@media (max-height: 490px) {
+  .empty {
+    padding-block: 13px;
+    gap: 6px;
+  }
+  .empty-art {
+    display: none;
+  }
+  .empty > div {
+    margin-top: 7px;
+  }
 }
 
 @media (max-height: 800px) {

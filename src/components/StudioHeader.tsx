@@ -1,11 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   ChevronDown,
   CircleAlert,
+  CirclePlay,
   CloudOff,
   Download,
   HardDrive,
+  House,
   Keyboard,
   Layers,
   PanelLeft,
@@ -17,6 +19,7 @@ import {
   Upload,
 } from "lucide-react";
 import { IconButton, Tip } from "./Controls";
+import { Tutorial } from "./Tutorial";
 
 const compact = "(max-width: 1080px)";
 
@@ -29,15 +32,6 @@ export function useNarrowLayout() {
     return () => mq.removeEventListener("change", changed);
   }, []);
   return narrow;
-}
-
-export function downloadFile(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 type HeaderProps = {
@@ -69,6 +63,8 @@ export function StudioHeader({
 }: HeaderProps) {
   const format = configuration ? "YAML" : "JSON";
   const files = configuration ? "configuration" : "presets";
+  const [tutorial, showTutorial] = useState(false);
+  const brand = useRef<HTMLButtonElement>(null);
   return (
     <header className="topbar">
       {browse && (
@@ -81,7 +77,12 @@ export function StudioHeader({
         </IconButton>
       )}
       <Menu.Root>
-        <Menu.Trigger type="button" className="brand" aria-label="Workspace options">
+        <Menu.Trigger
+          type="button"
+          ref={brand}
+          className="brand"
+          aria-label="CommandPrompter workspace options"
+        >
           <img src="/mark.svg" width={33} height={33} alt="" />
           <strong>CommandPrompter</strong>
           <ChevronDown size={14} />
@@ -92,6 +93,14 @@ export function StudioHeader({
               <>
                 {menu}
                 <Menu.Separator />
+                <Menu.Item asChild className="menu-item">
+                  <a href="/">
+                    <House /> Studio home
+                  </a>
+                </Menu.Item>
+                <Menu.Item className="menu-item" onSelect={() => showTutorial(true)}>
+                  <CirclePlay /> Guided tutorial
+                </Menu.Item>
                 <Menu.Item className="menu-item" onSelect={shortcuts}>
                   <Keyboard /> Keyboard shortcuts
                 </Menu.Item>
@@ -113,6 +122,7 @@ export function StudioHeader({
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
+      {tutorial && <Tutorial trigger={brand} close={() => showTutorial(false)} />}
       <nav className="workspace-nav" aria-label="Studio workspace">
         <button
           type="button"
@@ -126,7 +136,6 @@ export function StudioHeader({
         </button>
         <button
           type="button"
-          aria-label="Configuration"
           title="Configuration"
           aria-pressed={configuration}
           disabled={dirty}

@@ -102,7 +102,8 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error") list.push(m.text());
   });
-  await page.goto("/");
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
   await expect(field(page, "Sample anvil answer")).toBeVisible();
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));

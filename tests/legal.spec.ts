@@ -3,6 +3,33 @@ import { expect, test, type Page } from "@playwright/test";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ });
 const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
+const warnsBeforeLeaving = (page: Page) =>
+  page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+const expectExitWarning = (page: Page, expected: boolean) =>
+  expect.poll(() => warnsBeforeLeaving(page)).toBe(expected);
+function blockStorage() {
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("Storage blocked", "SecurityError");
+    },
+  });
+}
+const startBlank = async (page: Page) => {
+  await button(page, "CommandPrompter workspace options").click();
+  await page.getByRole("menuitem", { name: "New blank library" }).click();
+  await button(page, "Start blank").click();
+};
+const failPresetWrites = (page: Page) =>
+  page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "cmdp.studio.v1" && !value.includes("Recovered")) {
+        throw new DOMException("No space", "QuotaExceededError");
+      }
+      save.call(this, key, value);
+    };
+  });
 
 test.describe("public legal page", () => {
   test.use({ javaScriptEnabled: false });
@@ -27,14 +54,15 @@ test.describe("public legal page", () => {
     await reader.close();
     await nav.getByRole("link", { name: "Privacy Policy" }).click();
     await expect(page).toHaveURL("/legal/#privacy");
-    await expect(page.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/studio/");
   });
 });
 
 test("the storage notice allows editing and remembers dismissal across workspaces", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/studio/");
   await expect(notice(page)).toBeInViewport();
   await expect(notice(page).getByRole("link")).toHaveAttribute("href", "/legal/#storage");
+  await button(page, "Load example presets").click();
   await page.getByLabel("Window title", { exact: true }).fill("Local before dismissal");
   await button(page, "Configuration").click();
   await expect(notice(page)).toBeVisible();
@@ -51,16 +79,15 @@ test("the storage notice allows editing and remembers dismissal across workspace
 });
 
 test("blocked storage leaves the notice dismissible and the editor usable", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "localStorage", {
-      get() {
-        throw new DOMException("Storage blocked", "SecurityError");
-      },
-    });
-  });
-  await page.goto("/");
+  await page.addInitScript(blockStorage);
+  await page.goto("/studio/");
   await expect(notice(page)).toContainText("unavailable");
+  await expectExitWarning(page, false);
   await button(page, "Dismiss storage notice").click();
+  await button(page, "Load example presets").click();
+  await expectExitWarning(page, true);
+  await button(page, "Undo").click();
+  await expectExitWarning(page, false);
   await button(page, "Configuration").click();
   await expect(notice(page)).toHaveCount(0);
   await page.getByLabel("Prompt prefix", { exact: true }).fill("Still editable");
@@ -70,10 +97,168 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
   await expect(button(page, "Export")).toBeEnabled();
 });
 
+test("deleting the only unsaved preset restores a clean blank library with storage blocked", async ({
+  page,
+}) => {
+  await page.addInitScript(blockStorage);
+  await page.goto("/studio/");
+  await button(page, "New preset").click();
+  await page.getByLabel("Preset ID", { exact: true }).fill("temporary");
+  await button(page, "Create preset").click();
+  await expectExitWarning(page, true);
+  await button(page, "Options for temporary").first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await button(page, "Delete").click();
+  await expect(page.getByRole("heading", { name: "Create your first preset" })).toBeVisible();
+  await expectExitWarning(page, false);
+  await button(page, "Undo").click();
+  await expectExitWarning(page, true);
+  await button(page, "Redo").click();
+  await expectExitWarning(page, false);
+});
+
+test("clearing metadata from a saved empty library still needs an exit warning", async ({ page }) => {
+  await page.goto("/legal/");
+  await page.evaluate(() => {
+    const doc = { prompts: [], post_commands: [], approval_gates: [] };
+    localStorage.setItem("cmdp.studio.v1", JSON.stringify({ version: 2, doc, index: 0 }));
+  });
+  await page.goto("/studio/");
+  await expect(page.getByRole("heading", { name: "Create your first preset" })).toBeVisible();
+  await page.evaluate(blockStorage);
+  await startBlank(page);
+  await expectExitWarning(page, true);
+  await button(page, "Undo").click();
+  await expectExitWarning(page, false);
+});
+
+test("a failed selection save only warns on exit if the preset data changed", async ({ page }) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("cmdp.studio.v1")))
+    .toContain("rename_item");
+  await failPresetWrites(page);
+  await button(page, "Select enter_reason").click();
+  await expect(notice(page)).toContainText("unavailable");
+  await expectExitWarning(page, false);
+  await button(page, "Select rename_item").click();
+  const title = page.getByLabel("Window title", { exact: true });
+  await title.fill("Unsaved");
+  await expectExitWarning(page, true);
+  await button(page, "Undo").click();
+  await expectExitWarning(page, false);
+  await button(page, "Redo").click();
+  await expectExitWarning(page, true);
+  await title.fill("Recovered");
+  await expect(page.locator(".save-state:visible")).toContainText("Saved");
+  await expectExitWarning(page, false);
+});
+
+test("a failed selection save checks the library currently stored by other tabs", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await page.getByLabel("Window title", { exact: true }).fill("First tab");
+  const other = await context.newPage();
+  await other.goto("/studio/");
+  const title = other.getByLabel("Window title", { exact: true });
+  await expect(title).toHaveValue("First tab");
+  await title.fill("Second tab");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("cmdp.studio.v1")))
+    .toContain("Second tab");
+  await failPresetWrites(page);
+  await button(page, "Select enter_reason").click();
+  await expect(notice(page)).toContainText("unavailable");
+  await expectExitWarning(page, true);
+  await title.fill("First tab");
+  await expectExitWarning(page, false);
+  await other.evaluate(() => localStorage.clear());
+  await expectExitWarning(page, true);
+  await button(page, "Select rename_item").click();
+  await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("First tab");
+});
+
+test("clearing a loaded library warns on exit if storage can no longer be read", async ({ page }) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await page.getByLabel("Window title", { exact: true }).fill("Keep this copy");
+  await page.reload();
+  const title = page.getByLabel("Window title", { exact: true });
+  await expect(title).toHaveValue("Keep this copy");
+  const original = await page.evaluateHandle(() => localStorage);
+  await page.evaluate(blockStorage);
+  await startBlank(page);
+  await expect(notice(page)).toContainText("unavailable");
+  await expectExitWarning(page, true);
+  await original.evaluate((storage) => {
+    Object.defineProperty(window, "localStorage", { value: storage });
+  });
+  await button(page, "Undo").click();
+  await expect(title).toHaveValue("Keep this copy");
+  await expect(page.locator(".save-state:visible")).toContainText("Saved");
+  await expectExitWarning(page, false);
+});
+
+test("a missing key confirms a blank library but malformed storage leaves it unverified", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await failPresetWrites(page);
+  await startBlank(page);
+  await expectExitWarning(page, true);
+  const other = await context.newPage();
+  await other.goto("/legal/");
+  await other.evaluate(() => localStorage.removeItem("cmdp.studio.v1"));
+  await expectExitWarning(page, false);
+  await other.evaluate(() => localStorage.setItem("cmdp.studio.v1", "{"));
+  await expectExitWarning(page, true);
+});
+
+test("failed writes keep checking storage without parsing the same library per keystroke", async ({
+  page,
+}) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  const title = page.getByLabel("Window title", { exact: true });
+  await title.fill("Saved title");
+  await failPresetWrites(page);
+  const counts = await page.evaluateHandle(() => {
+    const key = "cmdp.studio.v1";
+    const saved = localStorage.getItem(key);
+    const counts = { reads: 0, parses: 0 };
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      if (name === key) counts.reads++;
+      return read.call(this, name);
+    };
+    JSON.parse = new Proxy(JSON.parse, {
+      apply(parse, receiver, args) {
+        if (args[0] === saved) counts.parses++;
+        return Reflect.apply(parse, receiver, args);
+      },
+    });
+    return counts;
+  });
+  await title.press("End");
+  await title.pressSequentially("12345");
+  await expect(notice(page)).toContainText("unavailable");
+  const { reads, parses } = await counts.jsonValue();
+  expect(reads).toBeGreaterThanOrEqual(5);
+  expect(parses).toBeLessThanOrEqual(1);
+  await expectExitWarning(page, true);
+});
+
 test("dismissing a YAML warning does not hide a later save failure in another file", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
   await button(page, "Configuration").click();
   await page.evaluate(() => {
     const store = Storage.prototype.setItem;
@@ -115,13 +300,14 @@ test("reading the policy leaves editor storage and pairing alone", async ({ page
 });
 
 test("workspace menu opens policies by keyboard without disturbing a draft", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/studio/");
   await expect(legal(page)).toBeInViewport();
+  await button(page, "Load example presets").click();
   await button(page, "JSON").click();
   const draft = page.getByLabel("Preset JSON", { exact: true });
   await draft.fill('{"id":"unfinished"');
   await expect(button(page, "Export")).toBeDisabled();
-  await button(page, "Workspace options").press("Enter");
+  await button(page, "CommandPrompter workspace options").press("Enter");
   await expect(page.getByRole("menuitem", { name: "New blank library" })).toHaveCount(0);
   const privacy = page.getByRole("menuitem", { name: /Privacy Policy/ });
   await expect(privacy).toHaveAttribute("href", "/legal/#privacy");
@@ -162,7 +348,7 @@ test.describe("touch navigation", () => {
   });
 
   test("both drawers and the pairing dialog link to the legal page", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/studio/");
     await expect(button(page, "Dismiss storage notice")).toBeInViewport({ ratio: 1 });
     await button(page, "Browse presets").tap();
     await expect(legal(page)).toBeInViewport();

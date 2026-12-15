@@ -2,7 +2,7 @@ import type { PreviewDefaults } from "./sample";
 import { isPrompt, type Preset } from "../model";
 
 export type SampleValue = string | string[] | null;
-export type SampleFeedback = { text: string; status: "ok" | "cancel" | "error" };
+export type SampleFeedback = { text: string; status: "ok" | "cancel" | "error"; answers?: string[] };
 
 // Keep individual form inputs separate, as the plugin validates each answer
 // independently.
@@ -41,12 +41,14 @@ export function sampleFeedback(
     }
     if (p.behavior?.answer_type === "STRING" && !clean.trim())
       return { text: "Input cannot be empty.", status: "error" };
-    result.push(clean || "(empty)");
+    result.push(clean);
   }
+  const display = result.map((answer) => answer || "(empty)").join(" · ");
   return {
     text: result.length
-      ? (result.length > 1 ? "Sample answers · " : "Sample answer · ") + result.join(" · ")
+      ? (result.length > 1 ? "Sample answers · " : "Sample answer · ") + display
       : "Confirmed",
     status: "ok",
+    answers: result,
   };
 }

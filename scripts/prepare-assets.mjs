@@ -165,6 +165,15 @@ await sharp(data, { raw: { width, height, channels: 4 } })
   .webp({ lossless: true, effort: 5 })
   .toFile(folder + "items.webp");
 writeFileSync("src/generated/items.json", JSON.stringify(atlas.index));
+// Keep the landing page independent of the full preview atlas.
+for (const name of ["writable_book", "spyglass", "command_block"]) {
+  const { columns, names } = atlas.index;
+  const size = width / columns;
+  const i = names.indexOf(name);
+  const icon = new PNG({ width: size, height: size });
+  PNG.bitblt(atlas.image, icon, (i % columns) * size, Math.floor(i / columns) * size, size, size, 0, 0);
+  writeFileSync(folder + name + ".png", PNG.sync.write(icon));
+}
 const { categories } = parse(readFileSync("fixtures/item-catalogs.yml", "utf8"));
 writeFileSync("src/generated/catalog.json", JSON.stringify(categories));
 console.log("Ready · " + items.length + " materials, " + atlas.fallbacks.length + " missing icons");

@@ -23,11 +23,12 @@ export type Answer = (value: SampleValue) => void;
 
 function Slot({ item, x, y, click }: { item: SlotData; x: number; y: number; click?: () => void }) {
   const title = item.label ?? titleCase(materialKey(item.name));
+  const quantity = item.amount && item.amount > 1 ? " × " + item.amount : "";
   const ratio = item.damage ? Math.max(0, 1 - item.damage / 1561) : 1;
   return (
     <GameControl
       tabIndex={click ? 0 : -1}
-      aria-label={plain(title) || "Spacer"}
+      aria-label={(plain(title) || "Spacer") + quantity}
       className={item.enchanted ? "mc-slot mc-enchanted" : "mc-slot"}
       style={{ left: x, top: y, cursor: click ? "pointer" : "default" }}
       onClick={click}
