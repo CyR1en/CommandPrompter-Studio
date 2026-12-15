@@ -14,6 +14,22 @@ Minecraft and its game resources belong to Mojang and Microsoft. This is an inde
 
 The preset examples, schema and item catalogs in `fixtures/` come from the [CommandPrompter resources](https://github.com/CyR1en/CommandPrompter/tree/4253a44/prompt-paper/src/main/resources) at version 3.4.0, under the MIT license included here. The two YAML configuration fixtures use the same version's [configuration records and first-run examples](https://github.com/CyR1en/CommandPrompter/tree/00e17e6/prompt-paper/src/main/java/dev/cyr1en/promptpaper/config).
 
+## Landing page
+
+The book, spyglass and command block come from the preview atlas. The build saves them as three small PNGs so the home page can load without the full atlas.
+
+The [island mask](src/styles/island-mask.svg) follows the terrain in the 1774 × 887 illustration. It lets the sky show through the arch and around the vines. The [foreground animation](src/island.ts) covers the right half of the illustration and takes the cube’s three face textures from it.
+
+The [sky renderer](src/sky.ts) generates a repeating cloud texture from periodic noise. Five layers drift across the viewport at different speeds. The stars and three distant islands share the foreground’s scale so rotating a phone preserves their positions relative to the main island. When replacing the illustration, update the SVG outline, distant island cutouts and coordinates for the cube, lights and water together.
+
+The floating island uses built-in image generation, saved as [public/island.webp](public/island.webp). Final prompt follows.
+
+> Create a gorgeous ultra-wide 2:1 landscape digital illustration, art only, a full bleed cinematic night sky panorama for a premium Minecraft server tool landing page. No typography or UI. A spectacular, intricate, high quality voxel diorama FLOATING IN THE SKY on the RIGHT side. Minecraft-inspired 3D block art with tactile chunky cubes, pixel-art material textures, crisp edges, atmospheric depth, beautiful shader lighting and soft bloom. Original world.
+>
+> Composition is critical: the entire LEFT 46% is quiet very dark midnight navy blue negative space, a nearly empty night sky with just a few tiny pixel stars. On the RIGHT at x=74%, y=56% floats ONE hero island in three-quarter view from slightly above; the whole island is visible, about 39% of the width of the image. Irregular rocky tapered underside made of chunky dark stone cubes, some dangling green vines, layered lush blocky grass steps on top with small wildflowers, two lovely blocky spruce trees of different heights clustered to the right rear, a few stone ruins, a couple of warm glowing amber square lanterns on wooden posts on either side of a mossy stone platform, a luminous blue waterfall pouring over the front left edge down into the mist.
+>
+> The focal point is ONE oversized levitating glowing seafoam green voxel cube, hovering just above the central stepped stone platform on the island, against clear navy sky. A radiant mint-colored translucent crystal command cube with beveled pixel edges, one simple dark teal pixelated terminal prompt symbol “>_” centered on its front face. The top face is luminous pale mint, right face rich emerald green. The cube is about one quarter of the island's width. Small square motes of magic, light from the cube illuminates grass and stone from above. No other symbols, absolutely no other text. The lighting is exceptionally beautiful, a mix of cool moonlit blues, turquoise green bounce, warm lantern light. Around and behind the island are several MUCH smaller distant floating islands and layered horizontal stepped pixel cloud banks low in a deep indigo blue starry sky, soft blue atmospheric haze behind the main island on the right. Distant islands gently dissolve into blue mist. Corners and bottom fade into near-black navy. The top 12 percent should be dark sky. Nothing important near edges. Breathtaking, serene and immersive, polished art direction. Avoid busy background, avoid purple or oversaturated neon, avoid outlines or flat vector graphics. No characters, no HUD, no layout, no text except for the terminal symbol on the cube, no watermark.
+
 ## Background plates
 
 Both landscape examples are original illustrative backdrops. The interactive controls, text and item icons are separate live elements. The scene picker also accepts the user's own PNG, JPEG or WebP for the current session.
