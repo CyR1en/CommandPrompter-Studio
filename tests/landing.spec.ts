@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { parseFile } from "../src/model";
+import { maxBytes, parseFile, serialize } from "../src/model";
 import { templates } from "../src/templates";
 
 const tutorial = (page: Page) => page.getByRole("dialog", { name: "Guided tutorial" });
@@ -186,6 +186,28 @@ test("practice uses a real preview and exports an isolated, importable preset", 
     .setInputFiles(await file.path());
   await page.getByRole("button", { name: "Import presets" }).click();
   await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("My practice forge");
+});
+
+test("the tutorial accepts a 1 MiB example and explains how to fix a larger one", async ({ page }) => {
+  await page.goto("/");
+  await start(page).click();
+  const dialog = tutorial(page);
+  const title = dialog.getByLabel("Window title");
+  const next = dialog.getByRole("button", { name: "Next" });
+  const compact = JSON.stringify(serialize({ entries: [{ ...templates.anvil, title: "" }] }));
+  const available = maxBytes - Buffer.byteLength(compact);
+  const fits = "界".repeat(Math.floor(available / 3)) + "x".repeat(available % 3);
+  await title.fill(fits + "x");
+  await expect(next).toBeDisabled();
+  await expect(dialog).toContainText(/shorten.*title.*1 MiB/i);
+  await title.fill(fits);
+  await next.click();
+  await next.click();
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download this example" }).click();
+  const file = readFileSync(await (await downloading).path());
+  expect(file.byteLength).toBe(maxBytes);
+  expect(parseFile(file.toString()).entries).toHaveLength(1);
 });
 
 test("closing or replaying the tutorial preserves focus, presets and configuration", async ({

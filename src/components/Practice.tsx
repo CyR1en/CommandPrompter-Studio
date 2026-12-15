@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download } from "lucide-react";
 import { downloadFile } from "../download";
-import { exportText, reference } from "../model";
+import { exportText, maxBytes, reference } from "../model";
 import { PackProvider } from "../pack/PackContext";
 import { sampleFeedback, type SampleFeedback } from "../preview/answers";
 import { Item } from "../preview/Item";
@@ -42,6 +42,15 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
   const [feedback, reply] = useState<SampleFeedback>();
   const heading = useRef<HTMLHeadingElement>(null);
   const last = step === steps.length - 1;
+  const file = useMemo(
+    () => new Blob([exportText({ entries: [preset] })], { type: "application/json" }),
+    [preset],
+  );
+  const titleError = !preset.title.trim()
+    ? "Enter a window title."
+    : file.size > maxBytes
+      ? "Shorten the title to keep the example within 1 MiB."
+      : undefined;
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -50,10 +59,6 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
   function edit(next: typeof preset) {
     setPreset(next);
     reply(undefined);
-  }
-  function download() {
-    const json = exportText({ entries: [preset] });
-    downloadFile("presets.json", new Blob([json], { type: "application/json" }));
   }
 
   return (
@@ -81,7 +86,7 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
                 label="Window title"
                 value={preset.title}
                 change={(title) => edit({ ...preset, title })}
-                error={preset.title.trim() ? undefined : "Enter a window title."}
+                error={titleError}
               />
               <div className="control" role="group" aria-label="Input item">
                 <span className="field-name">Input item</span>
@@ -145,7 +150,11 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
                 Use <strong>Export</strong> to download your library as <code>presets.json</code>, or
                 pair your server to publish.
               </p>
-              <button type="button" className="lesson-download" onClick={download}>
+              <button
+                type="button"
+                className="lesson-download"
+                onClick={() => downloadFile("presets.json", file)}
+              >
                 <Download size={16} /> Download this example
               </button>
             </>
@@ -178,7 +187,7 @@ export default function Practice({ fromHome, close }: { fromHome: boolean; close
             <button
               className="primary"
               type="button"
-              disabled={!preset.title.trim()}
+              disabled={!!titleError}
               onClick={last ? close : () => setStep(step + 1)}
             >
               {last ? (
