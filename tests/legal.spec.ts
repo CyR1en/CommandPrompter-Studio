@@ -5,6 +5,16 @@ const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ }
 const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
 const warnsBeforeLeaving = (page: Page) =>
   page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+const failPresetWrites = (page: Page) =>
+  page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "cmdp.studio.v1" && !value.includes("Recovered")) {
+        throw new DOMException("No space", "QuotaExceededError");
+      }
+      save.call(this, key, value);
+    };
+  });
 
 test.describe("public legal page", () => {
   test.use({ javaScriptEnabled: false });
@@ -84,15 +94,7 @@ test("a failed selection save only warns on exit if the preset data changed", as
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("cmdp.studio.v1")))
     .toContain("rename_item");
-  await page.evaluate(() => {
-    const save = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === "cmdp.studio.v1" && !value.includes("Recovered")) {
-        throw new DOMException("No space", "QuotaExceededError");
-      }
-      save.call(this, key, value);
-    };
-  });
+  await failPresetWrites(page);
   await button(page, "Select enter_reason").click();
   await expect(notice(page)).toContainText("unavailable");
   expect(await warnsBeforeLeaving(page)).toBe(false);
@@ -107,6 +109,33 @@ test("a failed selection save only warns on exit if the preset data changed", as
   await title.fill("Recovered");
   await expect(page.locator(".save-state:visible")).toContainText("Saved");
   await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+});
+
+test("a failed selection save checks the library currently stored by other tabs", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await page.getByLabel("Window title", { exact: true }).fill("First tab");
+  const other = await context.newPage();
+  await other.goto("/studio/");
+  const title = other.getByLabel("Window title", { exact: true });
+  await expect(title).toHaveValue("First tab");
+  await title.fill("Second tab");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("cmdp.studio.v1")))
+    .toContain("Second tab");
+  await failPresetWrites(page);
+  await button(page, "Select enter_reason").click();
+  await expect(notice(page)).toContainText("unavailable");
+  expect(await warnsBeforeLeaving(page)).toBe(true);
+  await title.fill("First tab");
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await other.evaluate(() => localStorage.clear());
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await button(page, "Select rename_item").click();
+  await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("First tab");
 });
 
 test("dismissing a YAML warning does not hide a later save failure in another file", async ({

@@ -39,29 +39,32 @@ export function workspacePage(lib: Library, index = 0, previous?: Page): Page {
   return { lib, index, entryKeys };
 }
 
-function initial(): Page {
+function readStoredWorkspace() {
   try {
     const raw = localStorage.getItem(storageKey);
-    if (raw) {
-      const { version, doc, index, id } = persisted.parse(JSON.parse(raw));
-      // Earlier releases saved this selection on first visit, even without an edit.
-      // Leave that record untouched until the user makes a change in this tab.
-      if (
-        version === 1 &&
-        index === 0 &&
-        id === templates.anvil.id &&
-        equal(doc, serialize(starter()))
-      ) {
-        return workspacePage({ entries: [] });
-      }
-      const lib = library(doc);
-      const byId = lib.entries.findIndex((p) => p.id === id);
-      return workspacePage(lib, byId >= 0 ? byId : lib.entries[index] ? index : 0);
-    }
+    if (!raw) return;
+    const saved = persisted.parse(JSON.parse(raw));
+    // Earlier releases saved this selection on first visit, even without an edit.
+    // Leave that record untouched until the user makes a change in this tab.
+    if (
+      saved.version === 1 &&
+      saved.index === 0 &&
+      saved.id === templates.anvil.id &&
+      equal(saved.doc, serialize(starter()))
+    )
+      return;
+    return saved;
   } catch {
     /* e.g. storage restricted by the browser */
   }
-  return workspacePage({ entries: [] });
+}
+
+function initial(): Page {
+  const saved = readStoredWorkspace();
+  if (!saved) return workspacePage({ entries: [] });
+  const lib = library(saved.doc);
+  const byId = lib.entries.findIndex((p) => p.id === saved.id);
+  return workspacePage(lib, byId >= 0 ? byId : lib.entries[saved.index] ? saved.index : 0);
 }
 
 export function useWorkspace(persist = true) {
@@ -71,26 +74,31 @@ export function useWorkspace(persist = true) {
   const { lib, index, entryKeys } = current;
   const active: Preset | undefined = lib.entries[index];
   const [saveStatus, setSaveStatus] = useState<"saved" | "unavailable" | "unsaved">("saved");
-  const lastSaved = useRef(lib);
   const firstLoad = useRef(true);
   useEffect(() => {
     if (!persist) return;
+    const opening = firstLoad.current;
+    firstLoad.current = false;
+    const doc = serialize(lib);
     try {
       // A tab opened by a pairing link must not rewrite a different tab's saved library.
-      if (firstLoad.current) {
-        firstLoad.current = false;
-        if (localStorage.getItem(storageKey) !== null) return;
-      }
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({ version: 2, doc: serialize(lib), index, id: active?.id }),
-      );
-      lastSaved.current = lib;
+      if (opening && localStorage.getItem(storageKey) !== null) return;
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, doc, index, id: active?.id }));
       setSaveStatus("saved");
     } catch {
-      // Storage can fail on first load or selection changes without risking any preset data.
-      const unchanged = lib === lastSaved.current || equal(serialize(lastSaved.current), serialize(lib));
-      setSaveStatus(unchanged ? "unavailable" : "unsaved");
+      if (opening) {
+        setSaveStatus("unavailable");
+        return;
+      }
+      // Another tab can replace or clear the saved copy before or after this failed write.
+      function checkStoredCopy(event?: StorageEvent) {
+        if (event && event.key !== null && event.key !== storageKey) return;
+        const stored = readStoredWorkspace()?.doc ?? serialize({ entries: [] });
+        setSaveStatus(equal(stored, doc) ? "unavailable" : "unsaved");
+      }
+      checkStoredCopy();
+      window.addEventListener("storage", checkStoredCopy);
+      return () => window.removeEventListener("storage", checkStoredCopy);
     }
   }, [persist, lib, index, active?.id]);
 
