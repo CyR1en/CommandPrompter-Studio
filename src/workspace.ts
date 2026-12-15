@@ -39,10 +39,12 @@ export function workspacePage(lib: Library, index = 0, previous?: Page): Page {
   return { lib, index, entryKeys };
 }
 
-function readStoredWorkspace() {
+type StoredWorkspace = z.infer<typeof persisted>;
+const emptyWorkspace: StoredWorkspace = { version: 2, doc: serialize({ entries: [] }), index: 0 };
+
+function parseStoredWorkspace(raw: string | null): StoredWorkspace | undefined {
+  if (raw === null) return emptyWorkspace;
   try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return;
     const saved = persisted.parse(JSON.parse(raw));
     // Earlier releases saved this selection on first visit, even without an edit.
     // Leave that record untouched until the user makes a change in this tab.
@@ -52,29 +54,46 @@ function readStoredWorkspace() {
       saved.id === templates.anvil.id &&
       equal(saved.doc, serialize(starter()))
     )
-      return;
+      return emptyWorkspace;
     return saved;
   } catch {
-    /* e.g. storage restricted by the browser */
+    // A malformed record leaves the saved contents unknown.
+    return undefined;
   }
 }
 
-function initial(): Page {
-  const saved = readStoredWorkspace();
-  if (!saved) return workspacePage({ entries: [] });
+function createWorkspaceReader() {
+  // Recheck the key on every failed write, but validate each unchanged snapshot only once.
+  let cached: { raw: string | null; saved: StoredWorkspace | undefined } | undefined;
+  return () => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (cached?.raw !== raw) cached = { raw, saved: parseStoredWorkspace(raw) };
+      return cached.saved;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+function initial(saved: StoredWorkspace | undefined): Page {
+  if (!saved || saved === emptyWorkspace) return workspacePage({ entries: [] });
   const lib = library(saved.doc);
   const byId = lib.entries.findIndex((p) => p.id === saved.id);
   return workspacePage(lib, byId >= 0 ? byId : lib.entries[saved.index] ? saved.index : 0);
 }
 
 export function useWorkspace(persist = true) {
+  const [readStored] = useState(createWorkspaceReader);
   const { current, update, controls } = useHistory(() =>
-    persist ? initial() : workspacePage({ entries: [] }),
+    persist ? initial(readStored()) : workspacePage({ entries: [] }),
   );
   const { lib, index, entryKeys } = current;
   const active: Preset | undefined = lib.entries[index];
   const [saveStatus, setSaveStatus] = useState<"saved" | "unavailable" | "unsaved">("saved");
   const firstLoad = useRef(true);
+  // Undo can return to the original blank page even when storage was blocked from the start.
+  const cleanBlank = useRef(lib.entries.length ? null : lib);
   useEffect(() => {
     if (!persist) return;
     const opening = firstLoad.current;
@@ -84,6 +103,7 @@ export function useWorkspace(persist = true) {
       // A tab opened by a pairing link must not rewrite a different tab's saved library.
       if (opening && localStorage.getItem(storageKey) !== null) return;
       localStorage.setItem(storageKey, JSON.stringify({ version: 2, doc, index, id: active?.id }));
+      cleanBlank.current = lib.entries.length ? null : lib;
       setSaveStatus("saved");
     } catch {
       if (opening) {
@@ -93,14 +113,15 @@ export function useWorkspace(persist = true) {
       // Another tab can replace or clear the saved copy before or after this failed write.
       function checkStoredCopy(event?: StorageEvent) {
         if (event && event.key !== null && event.key !== storageKey) return;
-        const stored = readStoredWorkspace()?.doc ?? serialize({ entries: [] });
-        setSaveStatus(equal(stored, doc) ? "unavailable" : "unsaved");
+        const stored = readStored();
+        const unchanged = stored ? equal(stored.doc, doc) : lib === cleanBlank.current;
+        setSaveStatus(unchanged ? "unavailable" : "unsaved");
       }
       checkStoredCopy();
       window.addEventListener("storage", checkStoredCopy);
       return () => window.removeEventListener("storage", checkStoredCopy);
     }
-  }, [persist, lib, index, active?.id]);
+  }, [persist, lib, index, active?.id, readStored]);
 
   function reset(lib: Library, index = 0) {
     update({ current: workspacePage(lib, index, current), past: [], future: [] });

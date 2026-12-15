@@ -5,6 +5,11 @@ const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ }
 const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
 const warnsBeforeLeaving = (page: Page) =>
   page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+const startBlank = async (page: Page) => {
+  await button(page, "CommandPrompter workspace options").click();
+  await page.getByRole("menuitem", { name: "New blank library" }).click();
+  await button(page, "Start blank").click();
+};
 const failPresetWrites = (page: Page) =>
   page.evaluate(() => {
     const save = Storage.prototype.setItem;
@@ -136,6 +141,86 @@ test("a failed selection save checks the library currently stored by other tabs"
   await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
   await button(page, "Select rename_item").click();
   await expect(page.getByLabel("Window title", { exact: true })).toHaveValue("First tab");
+});
+
+test("clearing a loaded library warns on exit if storage can no longer be read", async ({ page }) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await page.getByLabel("Window title", { exact: true }).fill("Keep this copy");
+  await page.reload();
+  const title = page.getByLabel("Window title", { exact: true });
+  await expect(title).toHaveValue("Keep this copy");
+  const original = await page.evaluateHandle(() => {
+    const storage = localStorage;
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Storage blocked", "SecurityError");
+      },
+    });
+    return storage;
+  });
+  await startBlank(page);
+  await expect(notice(page)).toContainText("unavailable");
+  expect(await warnsBeforeLeaving(page)).toBe(true);
+  await original.evaluate((storage) => {
+    Object.defineProperty(window, "localStorage", { value: storage });
+  });
+  await button(page, "Undo").click();
+  await expect(title).toHaveValue("Keep this copy");
+  await expect(page.locator(".save-state:visible")).toContainText("Saved");
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+});
+
+test("a missing key confirms a blank library but malformed storage leaves it unverified", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await failPresetWrites(page);
+  await startBlank(page);
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  const other = await context.newPage();
+  await other.goto("/legal/");
+  await other.evaluate(() => localStorage.removeItem("cmdp.studio.v1"));
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await other.evaluate(() => localStorage.setItem("cmdp.studio.v1", "{"));
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+});
+
+test("failed writes keep checking storage without parsing the same library per keystroke", async ({
+  page,
+}) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  const title = page.getByLabel("Window title", { exact: true });
+  await title.fill("Saved title");
+  await failPresetWrites(page);
+  const counts = await page.evaluateHandle(() => {
+    const key = "cmdp.studio.v1";
+    const saved = localStorage.getItem(key);
+    const counts = { reads: 0, parses: 0 };
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      if (name === key) counts.reads++;
+      return read.call(this, name);
+    };
+    JSON.parse = new Proxy(JSON.parse, {
+      apply(parse, receiver, args) {
+        if (args[0] === saved) counts.parses++;
+        return Reflect.apply(parse, receiver, args);
+      },
+    });
+    return counts;
+  });
+  await title.press("End");
+  await title.pressSequentially("12345");
+  await expect(notice(page)).toContainText("unavailable");
+  const { reads, parses } = await counts.jsonValue();
+  expect(reads).toBeGreaterThanOrEqual(5);
+  expect(parses).toBeLessThanOrEqual(1);
+  expect(await warnsBeforeLeaving(page)).toBe(true);
 });
 
 test("dismissing a YAML warning does not hide a later save failure in another file", async ({
