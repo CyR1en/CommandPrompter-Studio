@@ -349,9 +349,21 @@ test.describe("touch screens", () => {
     expect(await light()).toBeLessThan(night + 1000);
   });
 
-  test("reduced motion keeps the original illustration until the visitor chooses play", async ({
+  test("an island initially stopped by reduced motion starts when the preference changes", async ({
     page,
   }) => {
+    await page.clock.install();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(motion(page)).toHaveAccessibleName("Play island animation");
+    expect(await islandFrame(page)).toEqual([0, 0]);
+    await changeMotion(page, "no-preference");
+    await page.clock.runFor(400);
+    expect(await islandFrame(page)).not.toContain(0);
+    await expect(motion(page)).toHaveAccessibleName("Pause island animation");
+  });
+
+  test("a manual pause overrides later motion preferences on touch screens", async ({ page }) => {
     await page.clock.install();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");

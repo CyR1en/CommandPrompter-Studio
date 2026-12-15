@@ -45,7 +45,7 @@ function startIsland() {
   const toggle = document.querySelector<HTMLButtonElement>(".island-motion")!;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   type Playback = "playing" | "paused" | "interrupted";
-  let playback: Playback = reduced.matches ? "paused" : "playing";
+  let playback: Playback = reduced.matches ? "interrupted" : "playing";
   let visible = false;
   let request = 0;
   let last = 0;
