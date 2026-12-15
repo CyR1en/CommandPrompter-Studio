@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ });
 const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
+const warnsBeforeLeaving = (page: Page) =>
+  page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
 
 test.describe("public legal page", () => {
   test.use({ javaScriptEnabled: false });
@@ -61,7 +63,12 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
   });
   await page.goto("/studio/");
   await expect(notice(page)).toContainText("unavailable");
+  expect(await warnsBeforeLeaving(page)).toBe(false);
   await button(page, "Dismiss storage notice").click();
+  await button(page, "Load example presets").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await button(page, "Undo").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
   await button(page, "Configuration").click();
   await expect(notice(page)).toHaveCount(0);
   await page.getByLabel("Prompt prefix", { exact: true }).fill("Still editable");
@@ -69,6 +76,37 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
   await button(page, "Dismiss storage notice").click();
   await expect(notice(page)).toHaveCount(0);
   await expect(button(page, "Export")).toBeEnabled();
+});
+
+test("a failed selection save only warns on exit if the preset data changed", async ({ page }) => {
+  await page.goto("/studio/");
+  await button(page, "Load example presets").click();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("cmdp.studio.v1")))
+    .toContain("rename_item");
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "cmdp.studio.v1" && !value.includes("Recovered")) {
+        throw new DOMException("No space", "QuotaExceededError");
+      }
+      save.call(this, key, value);
+    };
+  });
+  await button(page, "Select enter_reason").click();
+  await expect(notice(page)).toContainText("unavailable");
+  expect(await warnsBeforeLeaving(page)).toBe(false);
+  await button(page, "Select rename_item").click();
+  const title = page.getByLabel("Window title", { exact: true });
+  await title.fill("Unsaved");
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await button(page, "Undo").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+  await button(page, "Redo").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await title.fill("Recovered");
+  await expect(page.locator(".save-state:visible")).toContainText("Saved");
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
 });
 
 test("dismissing a YAML warning does not hide a later save failure in another file", async ({

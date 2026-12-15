@@ -70,7 +70,8 @@ export function useWorkspace(persist = true) {
   );
   const { lib, index, entryKeys } = current;
   const active: Preset | undefined = lib.entries[index];
-  const [saved, setSaved] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "unavailable" | "unsaved">("saved");
+  const lastSaved = useRef(lib);
   const firstLoad = useRef(true);
   useEffect(() => {
     if (!persist) return;
@@ -84,9 +85,12 @@ export function useWorkspace(persist = true) {
         storageKey,
         JSON.stringify({ version: 2, doc: serialize(lib), index, id: active?.id }),
       );
-      setSaved(true);
+      lastSaved.current = lib;
+      setSaveStatus("saved");
     } catch {
-      setSaved(false);
+      // Storage can fail on first load or selection changes without risking any preset data.
+      const unchanged = lib === lastSaved.current || equal(serialize(lastSaved.current), serialize(lib));
+      setSaveStatus(unchanged ? "unavailable" : "unsaved");
     }
   }, [persist, lib, index, active?.id]);
 
@@ -140,7 +144,8 @@ export function useWorkspace(persist = true) {
     index,
     entryKeys,
     active,
-    saved,
+    saved: saveStatus === "saved",
+    hasUnsavedChanges: saveStatus === "unsaved",
     select,
     reset,
     replace,

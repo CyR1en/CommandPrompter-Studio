@@ -204,14 +204,14 @@ export default function App({ invitation }: { invitation?: string }) {
     return () => window.clearTimeout(timer);
   }, [intro, active]);
   useEffect(() => {
-    if (!dirty && !live.dirty && local.saved) return;
+    if (!dirty && !live.dirty && !local.hasUnsavedChanges) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, live.dirty, local.saved]);
+  }, [dirty, live.dirty, local.hasUnsavedChanges]);
   useEffect(() => {
     function keydown(e: KeyboardEvent) {
       if (
