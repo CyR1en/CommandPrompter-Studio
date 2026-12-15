@@ -92,7 +92,7 @@ export function useWorkspace(persist = true) {
   const active: Preset | undefined = lib.entries[index];
   const [saveStatus, setSaveStatus] = useState<"saved" | "unavailable" | "unsaved">("saved");
   const firstLoad = useRef(true);
-  // Undo can return to the original blank page even when storage was blocked from the start.
+  // A blank library can be restored by deleting its last new preset as well as by undo.
   const cleanBlank = useRef(lib.entries.length ? null : lib);
   useEffect(() => {
     if (!persist) return;
@@ -114,7 +114,9 @@ export function useWorkspace(persist = true) {
       function checkStoredCopy(event?: StorageEvent) {
         if (event && event.key !== null && event.key !== storageKey) return;
         const stored = readStored();
-        const unchanged = stored ? equal(stored.doc, doc) : lib === cleanBlank.current;
+        const unchanged = stored
+          ? equal(stored.doc, doc)
+          : cleanBlank.current !== null && equal(serialize(cleanBlank.current), doc);
         setSaveStatus(unchanged ? "unavailable" : "unsaved");
       }
       checkStoredCopy();

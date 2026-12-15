@@ -5,6 +5,14 @@ const legal = (page: Page) => page.getByRole("link", { name: /Privacy & terms/ }
 const notice = (page: Page) => page.getByRole("complementary", { name: "Browser storage" });
 const warnsBeforeLeaving = (page: Page) =>
   page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+function blockStorage() {
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("Storage blocked", "SecurityError");
+    },
+  });
+}
 const startBlank = async (page: Page) => {
   await button(page, "CommandPrompter workspace options").click();
   await page.getByRole("menuitem", { name: "New blank library" }).click();
@@ -69,13 +77,7 @@ test("the storage notice allows editing and remembers dismissal across workspace
 });
 
 test("blocked storage leaves the notice dismissible and the editor usable", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "localStorage", {
-      get() {
-        throw new DOMException("Storage blocked", "SecurityError");
-      },
-    });
-  });
+  await page.addInitScript(blockStorage);
   await page.goto("/studio/");
   await expect(notice(page)).toContainText("unavailable");
   expect(await warnsBeforeLeaving(page)).toBe(false);
@@ -91,6 +93,41 @@ test("blocked storage leaves the notice dismissible and the editor usable", asyn
   await button(page, "Dismiss storage notice").click();
   await expect(notice(page)).toHaveCount(0);
   await expect(button(page, "Export")).toBeEnabled();
+});
+
+test("deleting the only unsaved preset restores a clean blank library with storage blocked", async ({
+  page,
+}) => {
+  await page.addInitScript(blockStorage);
+  await page.goto("/studio/");
+  await button(page, "New preset").click();
+  await page.getByLabel("Preset ID", { exact: true }).fill("temporary");
+  await button(page, "Create preset").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await button(page, "Options for temporary").first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await button(page, "Delete").click();
+  await expect(page.getByRole("heading", { name: "Create your first preset" })).toBeVisible();
+  expect(await warnsBeforeLeaving(page)).toBe(false);
+  await button(page, "Undo").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await button(page, "Redo").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
+});
+
+test("clearing metadata from a saved empty library still needs an exit warning", async ({ page }) => {
+  await page.goto("/legal/");
+  await page.evaluate(() => {
+    const doc = { prompts: [], post_commands: [], approval_gates: [] };
+    localStorage.setItem("cmdp.studio.v1", JSON.stringify({ version: 2, doc, index: 0 }));
+  });
+  await page.goto("/studio/");
+  await expect(page.getByRole("heading", { name: "Create your first preset" })).toBeVisible();
+  await page.evaluate(blockStorage);
+  await startBlank(page);
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(true);
+  await button(page, "Undo").click();
+  await expect.poll(() => warnsBeforeLeaving(page)).toBe(false);
 });
 
 test("a failed selection save only warns on exit if the preset data changed", async ({ page }) => {
@@ -150,16 +187,8 @@ test("clearing a loaded library warns on exit if storage can no longer be read",
   await page.reload();
   const title = page.getByLabel("Window title", { exact: true });
   await expect(title).toHaveValue("Keep this copy");
-  const original = await page.evaluateHandle(() => {
-    const storage = localStorage;
-    Object.defineProperty(window, "localStorage", {
-      configurable: true,
-      get() {
-        throw new DOMException("Storage blocked", "SecurityError");
-      },
-    });
-    return storage;
-  });
+  const original = await page.evaluateHandle(() => localStorage);
+  await page.evaluate(blockStorage);
   await startBlank(page);
   await expect(notice(page)).toContainText("unavailable");
   expect(await warnsBeforeLeaving(page)).toBe(true);
