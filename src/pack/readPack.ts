@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { maxPackBytes, type Definition, type Model, type ResourcePack } from "./models";
-import { display, facesOf, type TextureSource } from "./geometry";
+import { display, facesOf, firstFrame, type TextureSource } from "./geometry";
 import sheet from "../generated/items.json";
 
 const MiB = 1024 * 1024;
@@ -124,40 +124,12 @@ function readModel(json: Record<string, unknown>): Model | undefined {
   };
 }
 
-function firstFrame(metadata: Uint8Array, sheetWidth: number, sheetHeight: number) {
-  let json: unknown;
+function frameIn(metadata: Uint8Array, width: number, height: number) {
   try {
-    json = JSON.parse(decoder.decode(metadata));
+    return firstFrame(JSON.parse(decoder.decode(metadata)), width, height);
   } catch {
     return;
   }
-  if (!object(json) || !object(json.animation)) return;
-  const { width, height, frames } = json.animation;
-  const side = Math.min(sheetWidth, sheetHeight);
-  const w = width ?? (height === undefined ? side : sheetWidth);
-  const h = height ?? (width === undefined ? side : sheetHeight);
-  if (
-    typeof w !== "number" ||
-    !Number.isInteger(w) ||
-    w <= 0 ||
-    sheetWidth % w ||
-    typeof h !== "number" ||
-    !Number.isInteger(h) ||
-    h <= 0 ||
-    sheetHeight % h
-  )
-    return;
-  const columns = sheetWidth / w;
-  const first: unknown = Array.isArray(frames) ? frames[0] : undefined;
-  const index = object(first) ? first.index : (first ?? 0);
-  if (
-    typeof index !== "number" ||
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index >= columns * (sheetHeight / h)
-  )
-    return;
-  return { x: (index % columns) * w, y: Math.floor(index / columns) * h, width: w, height: h };
 }
 
 function texture(bytes: Uint8Array, metadata?: Uint8Array): TextureSource | undefined {
@@ -175,7 +147,7 @@ function texture(bytes: Uint8Array, metadata?: Uint8Array): TextureSource | unde
   if (!width || !height || width > 4096 || height > 16384 || width * height > 4194304) return;
   return {
     blob: new Blob([bytes.slice()], { type: "image/png" }),
-    frame: metadata && firstFrame(metadata, width, height),
+    frame: metadata && frameIn(metadata, width, height),
   };
 }
 

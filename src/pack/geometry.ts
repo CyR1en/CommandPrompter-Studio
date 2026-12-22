@@ -53,6 +53,37 @@ export function display(value: unknown): Transform | undefined {
   };
 }
 
+// Where an animated texture's first frame sits in its sheet. A still image has none.
+export function firstFrame(metadata: unknown, sheetWidth: number, sheetHeight: number) {
+  if (!record(metadata) || !record(metadata.animation)) return;
+  const { width, height, frames } = metadata.animation;
+  const side = Math.min(sheetWidth, sheetHeight);
+  const w = width ?? (height === undefined ? side : sheetWidth);
+  const h = height ?? (width === undefined ? side : sheetHeight);
+  if (
+    typeof w !== "number" ||
+    !Number.isInteger(w) ||
+    w <= 0 ||
+    sheetWidth % w ||
+    typeof h !== "number" ||
+    !Number.isInteger(h) ||
+    h <= 0 ||
+    sheetHeight % h
+  )
+    return;
+  const columns = sheetWidth / w;
+  const first: unknown = Array.isArray(frames) ? frames[0] : undefined;
+  const index = record(first) ? first.index : (first ?? 0);
+  if (
+    typeof index !== "number" ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= columns * (sheetHeight / h)
+  )
+    return;
+  return { x: (index % columns) * w, y: Math.floor(index / columns) * h, width: w, height: h };
+}
+
 export function transform(origin: Point, rotation: Point, scale: Point, target: Point) {
   const [x, y, z] = rotation.map((deg) => (deg * Math.PI) / 180);
   const cx = Math.cos(x),

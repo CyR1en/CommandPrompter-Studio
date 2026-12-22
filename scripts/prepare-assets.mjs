@@ -9,6 +9,7 @@ import { PNG } from "pngjs";
 import opentype from "opentype.js";
 import sharp from "sharp";
 import wawoff2 from "wawoff2";
+import { firstFrame } from "../src/pack/geometry.ts";
 import { makeAtlas } from "./items.mjs";
 
 const clients = {
@@ -175,17 +176,13 @@ for (const [name, data] of Object.entries(client.resources)) {
 function still(key) {
   const strip = client.png(key);
   const metadata = client.resources[root + "textures/" + key + ".png.mcmeta"];
-  const { animation } = metadata ? JSON.parse(strFromU8(metadata)) : {};
-  if (!strip || !animation) return strip;
-  const side = Math.min(strip.width, strip.height);
-  const { width = side, height = side, frames: [first] = [0] } = animation;
-  const index = first.index ?? first;
-  const columns = strip.width / width;
-  const frame = new PNG({ width, height });
-  const x = (index % columns) * width,
-    y = Math.floor(index / columns) * height;
-  PNG.bitblt(strip, frame, x, y, width, height, 0, 0);
-  return frame;
+  const frame =
+    strip && metadata && firstFrame(JSON.parse(strFromU8(metadata)), strip.width, strip.height);
+  if (!frame) return strip;
+  const { x, y, width, height } = frame;
+  const image = new PNG({ width, height });
+  PNG.bitblt(strip, image, x, y, width, height, 0, 0);
+  return image;
 }
 const itemsIn = (files) =>
   Object.keys(files)

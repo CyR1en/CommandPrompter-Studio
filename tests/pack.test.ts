@@ -174,6 +174,13 @@ test("texture framing requires animation metadata and respects frame order and b
     width: 16,
     height: 8,
   });
+  assert.deepEqual(frame({ animation: { width: 8, frames: [1] } }), {
+    x: 8,
+    y: 0,
+    width: 8,
+    height: 32,
+  });
+  assert.deepEqual(frame({ animation: { frames: [] } }), { x: 0, y: 0, width: 16, height: 16 });
   assert.equal(frame({ animation: { frames: [2] } }), undefined);
   assert.equal(frame({ animation: { width: 0 } }), undefined);
   assert.equal(frame({ animation: { height: 7 } }), undefined);
