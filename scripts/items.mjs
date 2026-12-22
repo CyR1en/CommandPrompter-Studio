@@ -1,162 +1,194 @@
 import { PNG } from "pngjs";
+import { display, facesOf, rasterize, size as tile, transform } from "../src/pack/geometry.ts";
+import { compose, entityFaces, identity, placeFace, transformation } from "./entity-models.mjs";
 
-const tile = 32,
-  columns = 40;
-const path = (value) => value?.replace(/^minecraft:/, "");
+const columns = 40;
+const players = ["steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri"];
+const path = (value) => value.replace(/^minecraft:/, "");
+// Items that shimmer without being enchanted.
+const glinting = new Set([
+  "debug_stick",
+  "enchanted_book",
+  "enchanted_golden_apple",
+  "end_crystal",
+  "experience_bottle",
+  "nether_star",
+  "written_book",
+]);
 
-// Select the inventory model for items with several possible states.
-function resolveModel(node) {
-  if (!node) return;
-  switch (node.type) {
-    case "minecraft:model":
-      return path(node.model);
-    case "minecraft:special":
-      return path(node.base);
-    case "minecraft:condition":
-      return resolveModel(node.on_false);
-    case "minecraft:range_dispatch":
-      return resolveModel(node.fallback ?? node.entries?.[0]?.model);
-    case "minecraft:composite":
-      return resolveModel(node.models[0]);
-    case "minecraft:select": {
-      const gui = node.cases.find((c) => [c.when].flat().includes("gui"));
-      return resolveModel(gui?.model ?? node.fallback ?? node.cases[0]?.model);
+// Follow an item definition the way the client does for a new stack in an inventory
+// slot. It has no optional components, isn't in use and every measurement reads zero.
+function resolve(node, outer = identity) {
+  const place = compose(outer, transformation(node.transformation));
+  switch (path(node.type)) {
+    case "model":
+      return [{ model: path(node.model), tints: node.tints ?? [], place }];
+    case "special":
+      return [{ model: path(node.base), entity: node.model, tints: [], place }];
+    case "composite":
+      return node.models.flatMap((part) => resolve(part, place));
+    case "condition":
+      return resolve(node.on_false, place);
+    case "range_dispatch": {
+      const reached = node.entries.filter(({ threshold }) => threshold <= 0);
+      reached.sort((a, b) => a.threshold - b.threshold);
+      return resolve(reached.at(-1)?.model ?? node.fallback, place);
+    }
+    case "select": {
+      // Clocks only keep time in the Overworld.
+      const value = { display_context: "gui", context_dimension: "minecraft:overworld" }[
+        path(node.property)
+      ];
+      const match = node.cases.find(({ when }) => value && [when].flat().includes(value));
+      return resolve(match?.model ?? node.fallback, place);
     }
   }
+  throw new Error("Unknown item model type " + node.type);
 }
 
-function flatten(name, json) {
-  let model = {};
-  for (let n = 0; name && n < 16; n++) {
-    const parent = json("models/" + name);
-    if (!parent) break;
-    model = { ...parent, ...model, textures: { ...parent.textures, ...model.textures } };
-    name = path(parent.parent);
+function inherit(name, json) {
+  const model = { textures: {} };
+  while (name !== "builtin/generated") {
+    const source = json("models/" + name);
+    if (!source) throw new Error("Missing model " + name);
+    model.textures = { ...source.textures, ...model.textures };
+    model.elements ??= source.elements;
+    model.gui ??= display(source.display);
+    model.light ??= source.gui_light;
+    if (!source.parent) return model;
+    name = path(source.parent);
   }
+  model.light ??= "front";
+  model.generated = !model.elements;
   return model;
 }
 
-function drawLayer(icon, texture, tint = [255, 255, 255]) {
-  for (let y = 0; y < tile; y++) {
-    for (let x = 0; x < tile; x++) {
-      const i =
-        4 *
-        (Math.floor((y * texture.width) / tile) * texture.width +
-          Math.floor((x * texture.width) / tile));
-      if (!texture.data[i + 3]) continue;
-      const dest = 4 * (y * tile + x);
-      for (let c = 0; c < 3; c++) icon.data[dest + c] = (texture.data[i + c] * tint[c]) / 255;
-      icon.data[dest + 3] = texture.data[i + 3];
-    }
-  }
+// Extruded sprites always face the player in a slot, so just the front is visible.
+function spriteFaces(textures) {
+  const names = ["layer0", "layer1", "layer2", "layer3", "layer4"];
+  const end = names.findIndex((name) => !textures[name]);
+  return names.slice(0, end === -1 ? undefined : end).map((name, tint) => ({
+    plane: [
+      [0, 16, 8.5],
+      [16, 16, 8.5],
+      [0, 0, 8.5],
+    ],
+    normal: [0, 0, 1],
+    texture: "#" + name,
+    uv: [0, 0, 16, 16],
+    turns: 0,
+    shade: true,
+    tint,
+  }));
 }
 
-// GUI projection for block icons. Rasterize the top and two visible faces of
-// each cuboid. Special entity renderers and animated models use a still icon.
-function drawBlock(icon, elements, texture) {
-  const depth = new Float32Array(tile * tile).fill(-Infinity);
-  const scale = (tile / 16) * 0.625,
-    k = Math.SQRT1_2 * scale;
-  function project(x, y, z) {
-    return [
-      16 + (x - z) * k,
-      16 + (x + z - 16) * k * 0.5 - (y - 8) * scale * Math.sqrt(0.75),
-      x + z + y * Math.sqrt(2 / 3),
-    ];
-  }
-  function face(def, start, right, bottom, brightness, uv) {
-    if (!def) return;
-    const source = texture(def.texture);
-    if (!source) return;
-    const [u, v, u2, v2] = def.uv ?? uv;
-    const [x0, y0, z0] = start;
-    const [dx1, dy1, dz1] = right.map((p, i) => p - start[i]);
-    const [dx2, dy2, dz2] = bottom.map((p, i) => p - start[i]);
-    const det = dx1 * dy2 - dx2 * dy1;
-    if (!det) return;
-    for (let y = 0; y < tile; y++) {
-      for (let x = 0; x < tile; x++) {
-        const px = x + 0.5 - x0,
-          py = y + 0.5 - y0;
-        const s = (px * dy2 - py * dx2) / det,
-          t = (py * dx1 - px * dy1) / det;
-        if (s < 0 || s >= 1 || t < 0 || t >= 1) continue;
-        const z = z0 + s * dz1 + t * dz2,
-          idx = y * tile + x;
-        if (depth[idx] > z) continue;
-        const tx = Math.floor(((u + s * (u2 - u)) * source.width) / 16) % source.width;
-        const ty = Math.floor(((v + t * (v2 - v)) * source.width) / 16) % source.height;
-        const src = 4 * (ty * source.width + tx);
-        if (!source.data[src + 3]) continue;
-        depth[idx] = z;
-        for (let c = 0; c < 3; c++)
-          icon.data[4 * idx + c] = Math.min(255, source.data[src + c] * brightness);
-        icon.data[4 * idx + 3] = source.data[src + 3];
-      }
+// Brighten a flat icon with one frame of the scrolling glint at its default strength.
+// A sprite covers a quarter of the smoothed, slightly turned pattern.
+function addGlint(pixels, { width, height, data }) {
+  const strength = 0.75,
+    scroll = 0.75;
+  const cos = Math.cos(Math.PI / 18) / 4,
+    sin = Math.sin(Math.PI / 18) / 4;
+  const texel = (x, y, channel) =>
+    data[4 * ((((y % height) + height) % height) * width + (((x % width) + width) % width)) + channel];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue;
+    const s = (((i / 4) % tile) + 0.5) / tile,
+      t = (Math.floor(i / 4 / tile) + 0.5) / tile;
+    const u = (s * cos - t * sin + scroll) * width - 0.5,
+      v = (s * sin + t * cos) * height - 0.5;
+    const x = Math.floor(u),
+      y = Math.floor(v);
+    for (let c = 0; c < 3; c++) {
+      const top = texel(x, y, c) * (x + 1 - u) + texel(x + 1, y, c) * (u - x);
+      const bottom = texel(x, y + 1, c) * (x + 1 - u) + texel(x + 1, y + 1, c) * (u - x);
+      const light = (strength * (top * (y + 1 - v) + bottom * (v - y))) / 255;
+      pixels[i + c] += 255 * light * light;
     }
-  }
-  for (const e of elements) {
-    const [x, y, z] = e.from,
-      [x2, y2, z2] = e.to;
-    const a = project(x, y2, z),
-      b = project(x2, y2, z),
-      c = project(x, y2, z2),
-      d = project(x2, y2, z2);
-    face(e.faces.up, a, b, c, 1, [x, z, x2, z2]);
-    face(e.faces.south, c, d, project(x, y, z2), 0.82, [x, 16 - y2, x2, 16 - y]);
-    face(e.faces.east, d, b, project(x2, y, z2), 0.63, [16 - z2, 16 - y2, 16 - z, 16 - y]);
   }
 }
 
 export function makeAtlas(items, json, png) {
-  const heads = ["steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri"];
-  const names = [...items, ...heads.map((s) => "head_" + s)];
+  const cache = new Map();
+  function texture(name, color = 0xffffff) {
+    const key = name + " " + color;
+    if (!cache.has(key)) {
+      const { width, height, data } = png(name) ?? {};
+      if (!data) throw new Error("Missing texture " + name);
+      const channels = [(color >> 16) & 255, (color >> 8) & 255, color & 255, 255];
+      cache.set(key, { width, height, data: data.map((v, i) => (v * channels[i % 4]) / 255) });
+    }
+    return { key, image: cache.get(key) };
+  }
+  function tint(source) {
+    switch (path(source.type)) {
+      case "constant":
+        return source.value & 0xffffff;
+      case "dye":
+      case "potion":
+      case "firework":
+        return source.default & 0xffffff;
+      case "grass": {
+        const { temperature, downfall } = source;
+        const { width, data } = png("colormap/grass");
+        const x = Math.trunc((1 - temperature) * 255),
+          y = Math.trunc((1 - downfall * temperature) * 255);
+        return data.readUIntBE(4 * (y * width + x), 3);
+      }
+    }
+    throw new Error("Unknown item tint " + source.type);
+  }
+
+  function draw(definition) {
+    const images = new Map();
+    let light;
+    const faces = resolve(definition).flatMap(({ model: name, entity, tints, place }) => {
+      const model = inherit(name, json);
+      light ??= model.light ?? "side";
+      const { rotation, scale, translation } = model.gui ?? display({ gui: {} });
+      const target = translation.map((v) => v + 8);
+      const slot = compose(transform([8, 8, 8], rotation, scale, target), place);
+      function resource(key) {
+        for (let n = 0; n < 24; n++) {
+          key = model.textures[key.replace(/^#/, "")] ?? key;
+          key = key.sprite ?? key;
+          if (!key.startsWith("#")) return path(key);
+        }
+        throw new Error("Unresolved texture " + key + " in " + name);
+      }
+      const source = entity
+        ? entityFaces(entity)
+        : model.generated
+          ? spriteFaces(model.textures)
+          : facesOf(model.elements ?? []);
+      if (!source?.length) throw new Error("No geometry in " + name);
+      return source.map((face) => {
+        const color = face.color ?? (tints[face.tint] && tint(tints[face.tint]));
+        const { key, image } = texture(entity ? face.texture : resource(face.texture), color);
+        images.set(key, image);
+        return { ...placeFace(slot, face), texture: key };
+      });
+    });
+    return rasterize(faces, undefined, images, light);
+  }
+
+  const names = [...items, ...players.map((name) => "head_" + name)];
   const rows = Math.ceil(names.length / columns);
   const image = new PNG({ width: columns * tile, height: rows * tile });
-  const cached = new Map(),
-    fallbacks = [];
-  function texture(file) {
-    if (!file) return;
-    if (!cached.has(file)) cached.set(file, png(file));
-    return cached.get(file);
-  }
   for (const [i, name] of names.entries()) {
-    const icon = new PNG({ width: tile, height: tile });
-    const model = flatten(resolveModel(json("items/" + name)?.model), json);
-    const tex = (key) => {
-      for (let n = 0; typeof key === "string" && key.startsWith("#") && n < 12; n++)
-        key = model.textures?.[key.slice(1)];
-      return texture(path(key?.sprite ?? key));
-    };
-    if (name.startsWith("head_") || name === "player_head") {
-      const skin = texture("entity/player/wide/" + (name === "player_head" ? "steve" : name.slice(5)));
-      const crop = new PNG({ width: 8, height: 8 });
-      PNG.bitblt(skin, crop, 8, 8, 8, 8, 0, 0);
-      drawLayer(icon, crop);
-      PNG.bitblt(skin, crop, 40, 8, 8, 8, 0, 0);
-      drawLayer(icon, crop);
-    } else if (tex("#layer0")) {
-      for (let layer = 0; layer < 4; layer++) {
-        const resource = tex("#layer" + layer);
-        if (resource)
-          drawLayer(
-            icon,
-            resource,
-            layer === 0 && name.startsWith("leather_") ? [160, 101, 64] : undefined,
-          );
-      }
-    } else if (model.elements) {
-      drawBlock(icon, model.elements, tex);
+    const { model } = json("items/" + (name.startsWith("head_") ? "player_head" : name));
+    if (name.startsWith("head_"))
+      model.model = { ...model.model, texture: "entity/player/wide/" + name.slice(5) };
+    let pixels;
+    try {
+      pixels = draw(model);
+      if (glinting.has(name)) addGlint(pixels, texture("misc/enchanted_glint_item").image);
+    } catch (cause) {
+      throw new Error("Couldn’t draw " + name + ".", { cause });
     }
-    if (!icon.data.some((c, idx) => idx % 4 === 3 && c)) {
-      const alt = texture("item/" + name) ?? texture("block/" + name) ?? tex("#particle");
-      if (alt) drawLayer(icon, alt);
-      else {
-        fallbacks.push(name);
-        drawLayer(icon, texture("item/structure_void"));
-      }
-    }
+    if (!pixels.some((value, index) => index % 4 === 3 && value)) throw new Error(name + " is blank.");
+    const icon = Object.assign(new PNG({ width: tile, height: tile }), { data: Buffer.from(pixels) });
     PNG.bitblt(icon, image, 0, 0, tile, tile, (i % columns) * tile, Math.floor(i / columns) * tile);
   }
-  return { image, index: { names, columns, rows, fallbacks }, fallbacks };
+  return { image, index: { names, columns, rows } };
 }

@@ -24,7 +24,7 @@ import {
   Underline,
   X,
 } from "lucide-react";
-import { Item, materials } from "../preview/Item";
+import { Item, materials, releaseOf } from "../preview/Item";
 import { colors } from "../preview/Text";
 import { materialKey, titleCase } from "../templates";
 
@@ -485,6 +485,7 @@ export function Material({
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(72);
   const results = ordered.filter((key) => key.includes(materialKey(query.trim())));
+  const release = releaseOf(value);
   function pick(key: string) {
     change(key.toUpperCase());
     setOpen(false);
@@ -504,6 +505,7 @@ export function Material({
           <span>
             <Item name={value} />
             {titleCase(materialKey(value))}
+            {release && <small className="release">{release}+</small>}
           </span>
           <ChevronDown size={15} />
         </Popover.Trigger>
@@ -537,18 +539,23 @@ export function Material({
                 if (el.scrollTop + el.clientHeight > el.scrollHeight - 38) setLimit((v) => v + 72);
               }}
             >
-              {results.slice(0, limit).map((key) => (
-                <Tip key={key} text={titleCase(key)}>
-                  <button
-                    type="button"
-                    aria-label={titleCase(key)}
-                    aria-pressed={key === materialKey(value)}
-                    onClick={() => pick(key)}
-                  >
-                    <Item name={key} size={24} />
-                  </button>
-                </Tip>
-              ))}
+              {results.slice(0, limit).map((key) => {
+                const name = titleCase(key);
+                const release = releaseOf(key);
+                return (
+                  <Tip key={key} text={release ? name + " · Java " + release + " or newer" : name}>
+                    <button
+                      type="button"
+                      aria-label={release ? name + ", " + release + "+" : name}
+                      aria-pressed={key === materialKey(value)}
+                      onClick={() => pick(key)}
+                    >
+                      <Item name={key} size={24} />
+                      {release && <small className="release">{release}+</small>}
+                    </button>
+                  </Tip>
+                );
+              })}
             </div>
             {!results.length ? (
               <p>No matching materials</p>

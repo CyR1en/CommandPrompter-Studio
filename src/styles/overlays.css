@@ -481,6 +481,10 @@
   border: 1px solid transparent;
   height: 39px;
 }
+.material-grid .release {
+  font-size: 9px;
+  line-height: 9px;
+}
 .material-grid button:hover,
 .format-buttons .icon-button:hover {
   background-color: #ffffff14;

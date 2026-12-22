@@ -87,7 +87,7 @@ The editor accepts a full preset file or an individual prompt, highlights invali
 
 In **Presets**, the **Local config** indicator means the preview uses settings from local YAML files that passed checks. These include chat prefixes, cancellation, answer length, sign wood, the anvil result item, player layout and confirmation controls. Preset overrides take priority. Copied preset tags follow local prompt delimiters. These settings never change the exported preset data. Paired previews use built-in configuration defaults and any [resource pack](#preview-a-resource-pack) you open in this tab.
 
-The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics and inventory geometry. It simulates client controls with sample players, equipment, catalog entries and command inputs. GUI scale, display, server settings, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
+The interactive preview uses Java Edition 26.1.2 textures, bitmap character metrics and inventory geometry. Item icons and the item picker cover every item up to 26.4.1. A small label such as 26.3+ marks items that need a newer server than 26.1.2. It simulates client controls with sample players, equipment, catalog entries and command inputs. GUI scale, display, server settings, language, Bedrock forms, custom models and resource packs can change the actual rendering. The scene backgrounds are illustrations. See [asset notes](ASSETS.md) for details.
 
 ## Run locally with Docker
 
@@ -99,7 +99,7 @@ Open [localhost on port 8080](http://127.0.0.1:8080). Set `STUDIO_PORT` to chang
 
 ## Develop and test
 
-Use Node 24 and npm. The development and build commands prepare preview assets automatically and cache the verified client archive under `.cache/`.
+Use Node 24 and npm. The development and build commands prepare preview assets automatically and cache the two verified client archives under `.cache/`.
 
 ```sh
 npm ci --ignore-scripts

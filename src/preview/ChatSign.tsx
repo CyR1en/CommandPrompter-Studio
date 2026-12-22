@@ -130,7 +130,10 @@ export function Sign({ p, answer }: { p: OfKind<"sign">; answer: Answer }) {
   return (
     <div className="mc-sign">
       <div>Edit Sign Message</div>
-      <div className="mc-sign-board" style={{ backgroundImage: "url(/minecraft/" + wood + ".png)" }}>
+      <div
+        className="mc-sign-board"
+        style={{ backgroundImage: "url(/minecraft/sign-" + wood + ".png)" }}
+      >
         {values.map((v, i) => (
           <input
             key={i}
