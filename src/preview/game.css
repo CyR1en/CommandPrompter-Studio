@@ -190,7 +190,7 @@
 .mc-sign-board {
   width: 120px;
   height: 60px;
-  background: url(/minecraft/oak.png) -10px -10px/320px 160px;
+  background: url(/minecraft/sign-oak.png) 0 0/120px 130px;
   margin: 14px auto 26px;
   display: flex;
   align-items: center;

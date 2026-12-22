@@ -134,7 +134,7 @@ test("the home page opens Studio on request and preserves the returning workspac
   await expect(start(page)).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
   expect(await storage(page)).toEqual(["{}", "{}"]);
-  expect(requests).not.toContain("/minecraft/items.webp");
+  expect(requests.filter((path) => /\/items\b.*\.webp/.test(path))).toEqual([]);
   expect(
     await page.locator(".island").evaluate((image: HTMLImageElement) => image.naturalWidth),
   ).toBeGreaterThan(0);

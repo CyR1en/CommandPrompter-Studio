@@ -16,6 +16,7 @@ WORKDIR /studio
 COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
 COPY scripts/*.mjs scripts/
+COPY src/pack/geometry.ts src/pack/
 COPY fixtures fixtures/
 RUN --mount=type=cache,target=/studio/.cache npm run prepare:assets
 COPY index.html tsconfig.json vite.config.ts ./

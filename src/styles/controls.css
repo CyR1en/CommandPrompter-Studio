@@ -230,6 +230,11 @@ button.choice:disabled {
 .choice > svg {
   color: var(--muted);
 }
+.release {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .hint,
 .field-error,
 .inline-error,

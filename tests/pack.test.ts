@@ -174,6 +174,13 @@ test("texture framing requires animation metadata and respects frame order and b
     width: 16,
     height: 8,
   });
+  assert.deepEqual(frame({ animation: { width: 8, frames: [1] } }), {
+    x: 8,
+    y: 0,
+    width: 8,
+    height: 32,
+  });
+  assert.deepEqual(frame({ animation: { frames: [] } }), { x: 0, y: 0, width: 16, height: 16 });
   assert.equal(frame({ animation: { frames: [2] } }), undefined);
   assert.equal(frame({ animation: { width: 0 } }), undefined);
   assert.equal(frame({ animation: { height: 7 } }), undefined);
@@ -222,6 +229,33 @@ test("cuboids respect face rotation, depth, transparent pixels and inherited tex
   assert.deepEqual(pixel(42, 24), [255, 0, 0, 255]);
   assert.deepEqual(pixel(22, 40), [0, 255, 0, 255]);
   assert.deepEqual(pixel(12, 24), [0, 255, 0, 255]);
+});
+
+test("3D models inherit the light their parents ask for", () => {
+  const cube = {
+    elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces: { south: { texture: "#all" } } }],
+    textures: { all: "test:item/tick" },
+  };
+  const names = ["plain", "sprite", "front", "child", "back"];
+  const pack = readPack(
+    zip({
+      ...Object.fromEntries(
+        names.map((name) => ["test/items/" + name + ".json", { model: model("test:item/" + name) }]),
+      ),
+      "test/models/item/plain.json": { ...cube, parent: "block/block" },
+      "test/models/item/sprite.json": { ...cube, parent: "item/generated" },
+      "test/models/item/front.json": { ...cube, gui_light: "front" },
+      "test/models/item/child.json": { parent: "test:item/front" },
+      "test/models/item/back.json": { parent: "test:item/front", gui_light: "side" },
+      "test/textures/item/tick.png": png,
+    }),
+  );
+  const light = (name: string) => {
+    const icon = appearance(pack, "PAPER", 0, "test:" + name);
+    assert.ok(icon.kind === "layers" && icon.layers[0].kind === "geometry", name);
+    return icon.layers[0].geometry.light ?? "side";
+  };
+  assert.deepEqual(names.map(light), ["side", "front", "front", "front", "side"]);
 });
 
 test("translucent faces blend by pixel depth over an opaque base or a transparent background", () => {

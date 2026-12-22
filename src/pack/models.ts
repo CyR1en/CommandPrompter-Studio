@@ -6,6 +6,7 @@ import {
   cubeFaces,
   type Face,
   type Geometry,
+  type GuiLight,
   type TextureSource,
   type Transform,
 } from "./geometry";
@@ -32,6 +33,7 @@ export type Model = {
   textures: Map<string, string>;
   geometry?: Face[];
   gui?: Transform;
+  light?: GuiLight;
   overrides: { threshold: number; model: string }[];
 };
 
@@ -85,13 +87,16 @@ function atlasItem(id: string) {
 function layersFor(pack: ResourcePack, id: string, layers: Layer[]): string | undefined {
   // Descendants override parent variables, even when a parent refers to them via #aliases.
   const textures = new Map<string, string>();
-  let faces: Face[] | undefined, gui: Transform | undefined;
+  let faces: Face[] | undefined, gui: Transform | undefined, light: GuiLight | undefined;
   let current: string | undefined = id;
   for (let n = 0; current; n++) {
     if (n === 24) return "Model parent chain is too long or circular.";
     const model = pack.models.get(current);
     if (!model) {
-      if (generated.has(current)) break;
+      if (generated.has(current)) {
+        light ??= "front";
+        break;
+      }
       const cube = cubeFaces(current);
       if (cube || current === "minecraft:block/block") {
         faces ??= cube;
@@ -104,6 +109,7 @@ function layersFor(pack: ResourcePack, id: string, layers: Layer[]): string | un
     }
     faces ??= model.geometry;
     gui ??= model.gui;
+    light ??= model.light;
     for (const [key, value] of model.textures) {
       if (!textures.has(key)) textures.set(key, value);
     }
@@ -127,7 +133,7 @@ function layersFor(pack: ResourcePack, id: string, layers: Layer[]): string | un
       if (images.size >= 16) return "Too many textures in " + id + ".";
       images.set(texture, image);
     }
-    layers.push({ kind: "geometry", model, geometry: { faces, gui, images } });
+    layers.push({ kind: "geometry", model, geometry: { faces, gui, light, images } });
     return;
   }
   if (!textures.has("layer0")) return "No inventory texture for " + id + ".";

@@ -75,6 +75,22 @@ test("live anvil, material picker, input validation and local reload", async ({ 
   await expect(page.getByText("Amethyst Shard", { exact: true })).toBeVisible();
 });
 
+test("the item picker labels only the items that need a newer server", async ({ page }) => {
+  await page.getByRole("button", { name: /Input item/ }).click();
+  const material = button(page, "Material");
+  await expect(material).not.toContainText("+");
+  await material.click();
+  await editor(page, "Find a material").fill("sign");
+  await expect(button(page, "Oak Sign")).toHaveText("");
+  const poplar = button(page, "Poplar Sign, 26.3+");
+  await expect(poplar).toHaveText("26.3+");
+  await expect(page.locator(".material-grid .release")).toHaveCount(2);
+  await poplar.hover();
+  await expect(page.getByRole("tooltip").first()).toContainText("Java 26.3 or newer");
+  await poplar.click();
+  await expect(material).toHaveText("Poplar Sign26.3+");
+});
+
 test("import a plugin file, recover from a bad import, export and undo", async ({ page }, info) => {
   const fixture = JSON.parse(readFileSync("fixtures/presets.json", "utf8"));
   await button(page, "Import").click();
@@ -697,10 +713,13 @@ test("unscaled anvil geometry and game assets are present in the release", async
         Math.round(n / ratio),
       );
     };
+    // The atlas is named after its contents, so the preload has to follow the icons.
+    const atlas = document.querySelector<HTMLLinkElement>("link[rel=preload][as=image]")!.href;
+    const icons = getComputedStyle(game.querySelector(".mc-stack [aria-hidden]")!).backgroundImage;
     const resources = await Promise.all(
-      ["items.webp", "anvil.png", "text_field.png"].map(async (file) => {
+      [atlas, "/minecraft/anvil.png", "/minecraft/text_field.png"].map(async (file) => {
         const img = new Image();
-        img.src = "/minecraft/" + file;
+        img.src = file;
         await img.decode();
         return img.naturalWidth;
       }),
@@ -712,6 +731,7 @@ test("unscaled anvil geometry and game assets are present in the release", async
       right: measure("button[aria-label=Cancel]"),
       result: measure("button[aria-label=Paper]"),
       field: measure(".mc-anvil-field"),
+      preloaded: icons === 'url("' + atlas + '")',
       resources,
     };
   });
@@ -722,6 +742,7 @@ test("unscaled anvil geometry and game assets are present in the release", async
     right: [76, 47, 16, 16],
     result: [134, 47, 16, 16],
     field: [59, 20, 110, 16],
+    preloaded: true,
   });
   expect(metrics.resources.every((n) => n > 0)).toBe(true);
 });

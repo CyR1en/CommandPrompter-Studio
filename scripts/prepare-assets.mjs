@@ -1,5 +1,6 @@
-// Extract the UI resources for the Java client paired with CommandPrompter 3.4.
-// Keep both the upstream archive and generated preview resources out of Git.
+// Extract the UI resources for the Java client paired with CommandPrompter 3.4, and
+// draw item icons from the newest client, which has every item of the older versions.
+// Keep both the upstream archives and generated preview resources out of Git.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
@@ -8,46 +9,60 @@ import { PNG } from "pngjs";
 import opentype from "opentype.js";
 import sharp from "sharp";
 import wawoff2 from "wawoff2";
+import { firstFrame } from "../src/pack/geometry.ts";
 import { makeAtlas } from "./items.mjs";
 
-const file = ".cache/26.1.2.jar";
-const url =
-  "https://piston-data.mojang.com/v1/objects/4e618f09a0c649dde3fdf829df443ce0b8831e65/client.jar";
-const expected = "b1b3158572666445eff01e82fad8c7de2e4953db6d354f311730d77a8359d0b0";
+const clients = {
+  "26.1.2": {
+    object: "4e618f09a0c649dde3fdf829df443ce0b8831e65",
+    sha256: "b1b3158572666445eff01e82fad8c7de2e4953db6d354f311730d77a8359d0b0",
+  },
+  "26.4.1": {
+    object: "c51ee711a01fe08367403248f57ab6be85b372ac",
+    sha256: "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1",
+  },
+};
 const folder = "public/minecraft/";
 mkdirSync(".cache", { recursive: true });
 mkdirSync(folder, { recursive: true });
 mkdirSync("src/generated", { recursive: true });
 
-async function readClient() {
+async function readClient(version) {
+  const file = ".cache/" + version + ".jar";
   if (existsSync(file)) return readFileSync(file);
-  console.log("Preparing Java 26.1.2 preview resources…");
+  console.log("Preparing Java " + version + " preview resources…");
+  const url = "https://piston-data.mojang.com/v1/objects/" + clients[version].object + "/client.jar";
   const response = await fetch(url, { signal: AbortSignal.timeout(120000) });
   if (!response.ok) throw new Error("Client download failed: " + response.status);
   return new Uint8Array(await response.arrayBuffer());
 }
 
-const bytes = await readClient();
-if (createHash("sha256").update(bytes).digest("hex") !== expected) {
-  throw new Error("Unexpected Java Edition client checksum. Remove " + file + " and try again.");
-}
-if (!existsSync(file)) writeFileSync(file, bytes);
-
 const root = "assets/minecraft/";
-const resources = unzipSync(bytes, {
-  filter: ({ name }) =>
-    /^assets\/minecraft\/(textures\/(gui|item|block|entity|font)\/.*\.png|(items\/.*|models\/.*|font\/include\/default)\.json)$/.test(
-      name,
-    ),
-});
-const json = (key) => {
-  const buffer = resources[root + key + ".json"];
-  if (buffer) return JSON.parse(strFromU8(buffer));
-};
-const png = (key) => {
-  const buffer = resources[root + "textures/" + key + ".png"];
-  if (buffer) return PNG.sync.read(Buffer.from(buffer));
-};
+async function openClient(version, pattern) {
+  const file = ".cache/" + version + ".jar";
+  const bytes = await readClient(version);
+  if (createHash("sha256").update(bytes).digest("hex") !== clients[version].sha256) {
+    throw new Error("Unexpected Java Edition client checksum. Remove " + file + " and try again.");
+  }
+  if (!existsSync(file)) writeFileSync(file, bytes);
+  const resources = unzipSync(bytes, {
+    filter: ({ name }) => name.startsWith(root) && pattern.test(name.slice(root.length)),
+  });
+  const json = (key) => {
+    const buffer = resources[root + key + ".json"];
+    if (buffer) return JSON.parse(strFromU8(buffer));
+  };
+  const png = (key) => {
+    const buffer = resources[root + "textures/" + key + ".png"];
+    if (buffer) return PNG.sync.read(Buffer.from(buffer));
+  };
+  return { resources, json, png };
+}
+
+const { resources, json, png } = await openClient(
+  "26.1.2",
+  /^(textures\/(gui|font)\/.*\.png|(items\/.*|font\/include\/default)\.json)$/,
+);
 
 const textures = {
   "gui/container/": ["anvil", "generic_54"],
@@ -70,10 +85,6 @@ const textures = {
     "heart/container",
     "heart/full",
   ],
-  "entity/signs/": Object.keys(resources).flatMap((name) => {
-    const wood = name.match(/^assets\/minecraft\/textures\/entity\/signs\/([a-z_]+)\.png$/)?.[1];
-    return wood ? [wood] : [];
-  }),
 };
 for (const [dir, names] of Object.entries(textures)) {
   for (const name of names) {
@@ -152,19 +163,52 @@ async function makeFont() {
   });
   writeFileSync(folder + "glyphs.woff2", await wawoff2.compress(new Uint8Array(font.toArrayBuffer())));
 }
-await makeFont();
 
-const items = Object.keys(resources)
-  .filter((path) => path.startsWith(root + "items/") && path.endsWith(".json"))
-  .map((path) => path.slice((root + "items/").length, -5))
-  .filter((name) => name !== "air")
-  .sort();
-const atlas = makeAtlas(items, json, png);
+const client = await openClient(
+  "26.4.1",
+  /^((items|models)\/.*\.json|textures\/(item|block|entity|colormap|misc|gui\/signs)\/.*\.png(\.mcmeta)?)$/,
+);
+for (const [name, data] of Object.entries(client.resources)) {
+  const wood = /\/gui\/signs\/([a-z_]+)\.png$/.exec(name)?.[1];
+  if (wood) writeFileSync(folder + "sign-" + wood + ".png", data);
+}
+// Hold animated textures on the first frame they play.
+function still(key) {
+  const strip = client.png(key);
+  const metadata = client.resources[root + "textures/" + key + ".png.mcmeta"];
+  const frame =
+    strip && metadata && firstFrame(JSON.parse(strFromU8(metadata)), strip.width, strip.height);
+  if (!frame) return strip;
+  const { x, y, width, height } = frame;
+  const image = new PNG({ width, height });
+  PNG.bitblt(strip, image, x, y, width, height, 0, 0);
+  return image;
+}
+const itemsIn = (files) =>
+  Object.keys(files)
+    .map((path) => /^items\/(.+)\.json$/.exec(path.slice(root.length))?.[1])
+    .filter((name) => name && name !== "air")
+    .sort();
+const items = itemsIn(client.resources);
+// The picker labels items that older servers don't have.
+const releases = parse(readFileSync("fixtures/item-releases.yml", "utf8"));
+const since = Object.fromEntries(
+  Object.entries(releases).flatMap(([release, names]) => names.map((name) => [name, release])),
+);
+const original = new Set(itemsIn(resources));
+const mislabeled = items.filter((name) => original.has(name) === name in since);
+if (mislabeled.length) throw new Error("Update fixtures/item-releases.yml for " + mislabeled.join(", "));
+const atlas = makeAtlas(items, client.json, still);
 const { width, height, data } = atlas.image;
-await sharp(data, { raw: { width, height, channels: 4 } })
-  .webp({ lossless: true, effort: 5 })
-  .toFile(folder + "items.webp");
-writeFileSync("src/generated/items.json", JSON.stringify(atlas.index));
+// Vite adds a content hash to the atlas's URL, so a cached image always matches the index.
+// It encodes on another thread while this one draws the font.
+await Promise.all([
+  sharp(data, { raw: { width, height, channels: 4 } })
+    .webp({ lossless: true, effort: 3 })
+    .toFile("src/generated/items.webp"),
+  makeFont(),
+]);
+writeFileSync("src/generated/items.json", JSON.stringify({ ...atlas.index, since }));
 // Keep the landing page independent of the full preview atlas.
 for (const name of ["writable_book", "spyglass", "command_block"]) {
   const { columns, names } = atlas.index;
@@ -176,5 +220,4 @@ for (const name of ["writable_book", "spyglass", "command_block"]) {
 }
 const { categories } = parse(readFileSync("fixtures/item-catalogs.yml", "utf8"));
 writeFileSync("src/generated/catalog.json", JSON.stringify(categories));
-console.log("Ready · " + items.length + " materials, " + atlas.fallbacks.length + " missing icons");
-if (process.env.DEBUG_ASSETS) console.log(atlas.fallbacks);
+console.log("Ready · " + items.length + " materials");

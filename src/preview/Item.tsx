@@ -1,5 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import sheet from "../generated/items.json";
+import atlas from "../generated/items.webp";
 import { resolveIcon, type Layer, type PreviewItem } from "../pack/models";
 import { spriteTransform } from "../pack/geometry";
 import { usePack } from "../pack/PackContext";
@@ -7,6 +8,9 @@ import { materialKey } from "../templates";
 
 const positions = new Map(sheet.names.map((name, index) => [name, index]));
 export const materials = sheet.names.filter((n) => !n.startsWith("head_"));
+const releases = new Map(Object.entries(sheet.since));
+// The oldest Java Edition release with this item, unless every supported one has it.
+export const releaseOf = (name: string) => releases.get(materialKey(name));
 export function Item({
   name,
   size = 20,
@@ -20,7 +24,7 @@ export function Item({
   const style: CSSProperties = {
     width: size,
     height: size,
-    backgroundImage: "url(/minecraft/items.webp)",
+    backgroundImage: "url(" + atlas + ")",
     backgroundRepeat: "no-repeat",
     backgroundPosition:
       -(index % sheet.columns) * size + "px " + -Math.floor(index / sheet.columns) * size + "px",

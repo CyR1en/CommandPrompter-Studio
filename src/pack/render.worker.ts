@@ -33,7 +33,7 @@ async function draw(source: Geometry | TextureSource) {
       images.set(key, ctx.getImageData(0, 0, canvas.width, canvas.height));
     }
     canvas.width = canvas.height = size;
-    const pixels = rasterize(source.faces, source.gui, images);
+    const pixels = rasterize(source.faces, source.gui, images, source.light);
     ctx.putImageData(new ImageData(pixels, size, size), 0, 0);
   }
   return canvas.convertToBlob();
