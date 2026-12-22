@@ -91,6 +91,21 @@ test("the item picker labels only the items that need a newer server", async ({ 
   await expect(material).toHaveText("Poplar Sign26.3+");
 });
 
+test("an item can borrow the look of another without a resource pack", async ({ page }, info) => {
+  await page.getByRole("button", { name: /Input item/ }).click();
+  await button(page, "Choose an item for Item model").click();
+  await editor(page, "Find a material").fill("golden apple");
+  await button(page, "Golden Apple").click();
+  await expect(editor(page, "Item model")).toHaveValue("minecraft:golden_apple");
+  await expect(button(page, "Material")).toHaveText("Diamond Sword");
+  await button(page, "Export").click();
+  const { prompts } = await download(page, info, "borrowed.json");
+  expect(prompts.find((p: { id: string }) => p.id === "rename_item").left_button).toMatchObject({
+    button_icon: "DIAMOND_SWORD",
+    item_model: "minecraft:golden_apple",
+  });
+});
+
 test("import a plugin file, recover from a bad import, export and undo", async ({ page }, info) => {
   const fixture = JSON.parse(readFileSync("fixtures/presets.json", "utf8"));
   await button(page, "Import").click();

@@ -2,7 +2,7 @@ import { expect, test, type Page, type Locator, type TestInfo } from "@playwrigh
 import { readFileSync, writeFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { filenames } from "../src/config/fields";
+import { filenames, sections } from "../src/config/fields";
 
 const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true });
 const field = (p: Page | Locator, name: string) => p.getByLabel(name, { exact: true });
@@ -95,6 +95,48 @@ test("changes stay with the correct config and never replace the preset library"
   expect(prompts.AnvilGUI.ResultItem.Material).toBe("AMETHYST_SHARD");
   expect(prompts.AnvilGUI["Enable-Cancel-Item"]).toBe(true);
   expect(await saved()).toBe(library);
+});
+
+test("every item model can use a Minecraft item and the sign material offers only signs", async ({
+  page,
+}, info) => {
+  for (const { label, groups } of sections) {
+    const models = groups.flatMap((group) => group.fields).filter(({ kind }) => kind === "model");
+    if (!models.length) continue;
+    await button(page, label).click();
+    await expect(page.getByRole("button", { name: /^Choose an item for / })).toHaveCount(models.length);
+  }
+  await button(page, "Item picker").click();
+  await button(page, "Choose an item for Cancel model").click();
+  await field(page, "Find a material").fill("red dye");
+  await field(page, "Find a material").press("Enter");
+  await expect(field(page, "Cancel model")).toHaveValue("minecraft:red_dye");
+  await expect(button(page, "Choose an item for Cancel model")).toBeFocused();
+  await button(page, "Choose an item for Next model").click();
+  await field(page, "Find a material").fill("poplar sign");
+  await button(page, "Poplar Sign, 26.3+").click();
+  await expect(page.locator('[id="config-ItemUI.Next.Item-Model"]')).toContainText("26.3+");
+  await button(page, "Reset Next model").click();
+  await expect(field(page, "Next model")).toHaveValue("");
+
+  await button(page, "Sign").click();
+  const sign = button(page, "Sign material");
+  await expect(sign).toHaveText("Oak Sign");
+  await sign.click();
+  const choices = page.locator(".material-grid button");
+  await expect(button(page.locator(".material-grid"), "Oak Sign")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  for (const choice of await choices.all())
+    await expect(choice).toHaveAttribute("aria-label", / Sign(, 26\.3\+)?$/);
+  await button(page, "Cherry Sign").click();
+  await expect(sign).toHaveText("Cherry Sign");
+  await button(page, "Export").click();
+  const saved = parse((await download(page, info, "prompt-config.yml")).toString());
+  expect(saved.SignUI.Material).toBe("CHERRY_SIGN");
+  expect(saved.ItemUI.Cancel["Item-Model"]).toBe("minecraft:red_dye");
+  expect(saved.ItemUI.Next["Item-Model"]).toBe("");
 });
 
 test("the YAML editor protects drafts, keeps unknown keys and comments and directs invalid exports to the field", async ({
