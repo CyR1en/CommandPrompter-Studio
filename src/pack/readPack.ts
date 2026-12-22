@@ -118,6 +118,7 @@ function readModel(json: Record<string, unknown>): Model | undefined {
     parent: location(json.parent),
     geometry: facesOf(json.elements),
     gui: display(json.display),
+    light: json.gui_light === "front" || json.gui_light === "side" ? json.gui_light : undefined,
     textures,
     overrides,
   };

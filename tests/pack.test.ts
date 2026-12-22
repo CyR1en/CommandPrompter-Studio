@@ -224,6 +224,33 @@ test("cuboids respect face rotation, depth, transparent pixels and inherited tex
   assert.deepEqual(pixel(12, 24), [0, 255, 0, 255]);
 });
 
+test("3D models inherit the light their parents ask for", () => {
+  const cube = {
+    elements: [{ from: [0, 0, 0], to: [16, 16, 16], faces: { south: { texture: "#all" } } }],
+    textures: { all: "test:item/tick" },
+  };
+  const names = ["plain", "sprite", "front", "child", "back"];
+  const pack = readPack(
+    zip({
+      ...Object.fromEntries(
+        names.map((name) => ["test/items/" + name + ".json", { model: model("test:item/" + name) }]),
+      ),
+      "test/models/item/plain.json": { ...cube, parent: "block/block" },
+      "test/models/item/sprite.json": { ...cube, parent: "item/generated" },
+      "test/models/item/front.json": { ...cube, gui_light: "front" },
+      "test/models/item/child.json": { parent: "test:item/front" },
+      "test/models/item/back.json": { parent: "test:item/front", gui_light: "side" },
+      "test/textures/item/tick.png": png,
+    }),
+  );
+  const light = (name: string) => {
+    const icon = appearance(pack, "PAPER", 0, "test:" + name);
+    assert.ok(icon.kind === "layers" && icon.layers[0].kind === "geometry", name);
+    return icon.layers[0].geometry.light ?? "side";
+  };
+  assert.deepEqual(names.map(light), ["side", "front", "front", "front", "side"]);
+});
+
 test("translucent faces blend by pixel depth over an opaque base or a transparent background", () => {
   const face = (texture: string, z: number) =>
     facesOf([{ from: [0, 0, 0], to: [16, 16, z], shade: false, faces: { south: { texture } } }])![0];

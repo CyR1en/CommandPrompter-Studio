@@ -3,12 +3,27 @@ type Point = [number, number, number];
 type UV = [number, number, number, number];
 type Plane = [Point, Point, Point];
 export type Transform = { rotation: Point; scale: Point; translation: Point };
-export type Face = { plane: Plane; texture: string; uv: UV; turns: number; shade: boolean };
+export type Face = {
+  plane: Plane;
+  normal: Point;
+  texture: string;
+  uv: UV;
+  turns: number;
+  shade: boolean;
+  tint?: number;
+};
+// A model's gui_light. Flat items face the lights, blocks are lit from above and the left.
+export type GuiLight = "front" | "side";
 export type TextureSource = {
   blob: Blob;
   frame?: { x: number; y: number; width: number; height: number };
 };
-export type Geometry = { faces: Face[]; gui?: Transform; images: Map<string, TextureSource> };
+export type Geometry = {
+  faces: Face[];
+  gui?: Transform;
+  light?: GuiLight;
+  images: Map<string, TextureSource>;
+};
 
 const zero: Point = [0, 0, 0];
 const center: Point = [8, 8, 8];
@@ -38,7 +53,7 @@ export function display(value: unknown): Transform | undefined {
   };
 }
 
-function transform(origin: Point, rotation: Point, scale: Point, target: Point) {
+export function transform(origin: Point, rotation: Point, scale: Point, target: Point) {
   const [x, y, z] = rotation.map((deg) => (deg * Math.PI) / 180);
   const cx = Math.cos(x),
     sx = Math.sin(x);
@@ -87,6 +102,27 @@ function elementRotation(value: unknown) {
   return transform(origin, rot, scale, origin);
 }
 
+// The client lights a rotated face as if it pointed along the closest axis. A face turned
+// by 45 degrees is equally close to two, and takes the first of them.
+const axes: Point[] = [
+  [0, -1, 0],
+  [0, 1, 0],
+  [0, 0, -1],
+  [0, 0, 1],
+  [-1, 0, 0],
+  [1, 0, 0],
+];
+function dot(a: Point, b: Point) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+function facing([a, b, c]: Plane) {
+  const [x, y, z] = [0, 1, 2].map((i) => b[i] - a[i]);
+  const [X, Y, Z] = [0, 1, 2].map((i) => c[i] - a[i]);
+  const outward: Point = [z * Y - y * Z, x * Z - z * X, y * X - x * Y];
+  const tie = 1e-6 * Math.hypot(...outward);
+  return axes.reduce((best, axis) => (dot(axis, outward) > dot(best, outward) + tie ? axis : best));
+}
+
 export function facesOf(elements: unknown): Face[] | undefined {
   if (!Array.isArray(elements) || !elements.length) return;
   if (elements.length > 512) return [];
@@ -99,12 +135,15 @@ export function facesOf(elements: unknown): Face[] | undefined {
     function face(raw: unknown, a: Point, b: Point, c: Point, uv: UV) {
       if (!record(raw) || typeof raw.texture !== "string" || raw.texture.length > 512) return;
       const turns = typeof raw.rotation === "number" ? raw.rotation / 90 : 0;
+      const plane: Plane = [rotate(a), rotate(b), rotate(c)];
       faces.push({
-        plane: [rotate(a), rotate(b), rotate(c)],
+        plane,
+        normal: facing(plane),
         texture: raw.texture,
         uv: uvRect(raw.uv) ? raw.uv : uv,
         turns,
         shade: e.shade !== false,
+        ...(typeof raw.tintindex === "number" ? { tint: raw.tintindex } : {}),
       });
     }
     face(e.faces.south, [x, Y, Z], [X, Y, Z], [x, y, Z], [x, 16 - Y, X, 16 - y]);
@@ -166,10 +205,23 @@ function composite(
   output[offset + 3] = a * 255;
 }
 
+// Directions towards the client's two inventory lights, with y up and z towards the player.
+const lights: Record<GuiLight, Point[]> = {
+  front: [
+    [-0.22252, 0.1715, 0.95973],
+    [-0.21501, 0.97183, 0.09657],
+  ],
+  side: [
+    [-0.93344, 0.26269, -0.2443],
+    [-0.10357, 0.97661, 0.18845],
+  ],
+};
+
 export function rasterize(
   faces: Face[],
   gui: Transform | undefined,
   images: ReadonlyMap<string, Pixels>,
+  light: GuiLight = "side",
 ) {
   const target: Point = gui
     ? [8 + gui.translation[0], 8 + gui.translation[1], 8 + gui.translation[2]]
@@ -178,6 +230,12 @@ export function rasterize(
   const project = (point: Point): Point => {
     const [x, y, z] = rotate(point);
     return [(x * size) / 16, ((16 - y) * size) / 16, (z * size) / 16];
+  };
+  const turn = transform(zero, gui?.rotation ?? zero, unit, zero);
+  const brightness = (normal: Point) => {
+    const direction = turn(normal);
+    const diffuse = lights[light].reduce((sum, l) => sum + Math.max(0, dot(l, direction)), 0);
+    return Math.min(1, 0.4 + 0.6 * diffuse);
   };
   const output = new Uint8ClampedArray(size * size * 4);
   // Process one scanline at a time. Even dense stacks of transparent faces only
@@ -198,9 +256,7 @@ export function rasterize(
       ez = c[2] - z;
     const det = dx * ey - ex * dy;
     if (!(det > 1e-6)) continue;
-    const nx = dy * ez - dz * ey,
-      ny = dz * ex - dx * ez;
-    const light = face.shade ? Math.min(1, 0.8 + (0.2 * (det - nx - ny)) / Math.hypot(nx, ny, det)) : 1;
+    const shade = face.shade ? brightness(face.normal) : 1;
     const [u0, v0, u1, v1] = face.uv;
     const x0 = Math.max(0, Math.floor(x + Math.min(0, dx) + Math.min(0, ex)));
     const y0 = Math.max(0, Math.floor(y + Math.min(0, dy) + Math.min(0, ey)));
@@ -223,10 +279,11 @@ export function rasterize(
           ((((v % image.height) + image.height) % image.height) * image.width +
             (((u % image.width) + image.width) % image.width));
         const alpha = image.data[source + 3];
-        if (!alpha) continue;
-        const r = image.data[source] * light,
-          g = image.data[source + 1] * light,
-          b = image.data[source + 2] * light;
+        // The client discards samples below a tenth.
+        if (alpha < 25.5) continue;
+        const r = image.data[source] * shade,
+          g = image.data[source + 1] * shade,
+          b = image.data[source + 2] * shade;
         if (alpha < 255) {
           fragments[px].push({ depth: d, order, alpha: alpha / 255, r, g, b });
         } else {
