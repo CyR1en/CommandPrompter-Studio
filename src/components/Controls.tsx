@@ -469,13 +469,87 @@ const suggested = [
   "amethyst_shard",
 ];
 const ordered = [...new Set([...suggested, ...materials])];
+// Mounted only while its popup is open, so closed fields don't search the catalog.
+function ItemSearch({
+  value,
+  choose,
+  items,
+  note,
+}: {
+  value: string;
+  choose: (key: string) => void;
+  items: string[];
+  note: string;
+}) {
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(72);
+  const term = materialKey(query.trim());
+  const results = items.filter((key) => key.includes(term));
+  return (
+    <>
+      <label className="field">
+        <Search size={15} />
+        <input
+          placeholder="Find a material…"
+          aria-label="Find a material"
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setLimit(72);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && results[0]) {
+              e.preventDefault();
+              choose(results[0]);
+            }
+          }}
+        />
+      </label>
+      <div
+        className="material-grid"
+        key={query}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollTop + el.clientHeight > el.scrollHeight - 38) setLimit((v) => v + 72);
+        }}
+      >
+        {results.slice(0, limit).map((key) => {
+          const name = titleCase(key);
+          const release = releaseOf(key);
+          return (
+            <Tip key={key} text={release ? name + " · Java " + release + " or newer" : name}>
+              <button
+                type="button"
+                aria-label={release ? name + ", " + release + "+" : name}
+                aria-pressed={key === materialKey(value)}
+                onClick={() => choose(key)}
+              >
+                <Item name={key} size={24} />
+                {release && <small className="release">{release}+</small>}
+              </button>
+            </Tip>
+          );
+        })}
+      </div>
+      {!results.length ? (
+        <p>No matching materials</p>
+      ) : (
+        <small>
+          {results.length.toLocaleString("en-US")} materials · {note}
+        </small>
+      )}
+    </>
+  );
+}
 // Every field that takes an item opens this search. The trigger is the field's own.
 export function ItemPicker({
   value,
   pick,
   items = ordered,
   align = "end",
-  note,
+  note = "Java Edition",
   children,
 }: {
   value: string;
@@ -486,78 +560,16 @@ export function ItemPicker({
   children: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(72);
-  const results = items.filter((key) => key.includes(materialKey(query.trim())));
   function choose(key: string) {
     pick(key);
     setOpen(false);
   }
   return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(state) => {
-        setOpen(state);
-        setQuery("");
-        setLimit(72);
-      }}
-    >
+    <Popover.Root open={open} onOpenChange={setOpen}>
       {children}
       <Popover.Portal>
         <Popover.Content align={align} sideOffset={6} collisionPadding={12} className="popup materials">
-          <label className="field">
-            <Search size={15} />
-            <input
-              placeholder="Find a material…"
-              aria-label="Find a material"
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setLimit(72);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && results[0]) {
-                  e.preventDefault();
-                  choose(results[0]);
-                }
-              }}
-            />
-          </label>
-          <div
-            className="material-grid"
-            key={query}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              if (el.scrollTop + el.clientHeight > el.scrollHeight - 38) setLimit((v) => v + 72);
-            }}
-          >
-            {results.slice(0, limit).map((key) => {
-              const name = titleCase(key);
-              const release = releaseOf(key);
-              return (
-                <Tip key={key} text={release ? name + " · Java " + release + " or newer" : name}>
-                  <button
-                    type="button"
-                    aria-label={release ? name + ", " + release + "+" : name}
-                    aria-pressed={key === materialKey(value)}
-                    onClick={() => choose(key)}
-                  >
-                    <Item name={key} size={24} />
-                    {release && <small className="release">{release}+</small>}
-                  </button>
-                </Tip>
-              );
-            })}
-          </div>
-          {!results.length ? (
-            <p>No matching materials</p>
-          ) : (
-            <small>
-              {results.length.toLocaleString("en-US")} materials · {note ?? "Java Edition"}
-            </small>
-          )}
+          <ItemSearch {...{ value, choose, items, note }} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
