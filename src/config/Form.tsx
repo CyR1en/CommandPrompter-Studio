@@ -5,14 +5,12 @@ import { ModelField, PackPicker } from "../components/PackControls";
 import { ModelIcon } from "../preview/Item";
 import { filler } from "../preview/sample";
 import { modelSettings } from "./previewData";
-import { titleCase, materialKey } from "../templates";
 import { Collection, ListEditor } from "./Collections";
 import { languages, type Field, type Group, type Section } from "./fields";
 import { checked, signs } from "./validation";
 import type { ConfigWorkspace } from "./useConfig";
 
 type InputProps = { ws: ConfigWorkspace; field: Field; label: string; group: Group };
-const signOptions = signs.map((key) => ({ value: key, label: titleCase(key), icon: key }));
 
 function Language({ value, change }: { value: string; change: (value: string) => void }) {
   const [free, setFree] = useState(false);
@@ -105,11 +103,12 @@ function Input({ ws, field, label, group }: InputProps) {
       );
     case "sign":
       return (
-        <Choice
+        <Material
           label={field.label}
-          value={materialKey(value)}
-          options={signOptions}
-          onChange={(key) => set(key.toUpperCase())}
+          value={value}
+          items={signs}
+          icon={value.replace(/_wall_/i, "_")}
+          change={set}
         />
       );
     case "locale":

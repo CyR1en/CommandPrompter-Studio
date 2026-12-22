@@ -114,7 +114,7 @@ export function Modal({
     </Dialog.Root>
   );
 }
-type Option = { value: string; label: string; icon?: string };
+type Option = { value: string; label: string };
 export function Choice({
   label,
   value,
@@ -137,10 +137,7 @@ export function Choice({
       {label && <span className="field-name">{label}</span>}
       <Select.Root value={value || undefined} onValueChange={onChange} disabled={disabled}>
         <Select.Trigger type="button" className="field choice" aria-label={ariaLabel ?? label}>
-          <span>
-            {current?.icon && <Item name={current.icon} size={20} />}
-            {current?.label ?? (value || "Choose")}
-          </span>
+          <span>{current?.label ?? (value || "Choose")}</span>
           <ChevronDown size={15} />
         </Select.Trigger>
         <Select.Portal>
@@ -157,7 +154,6 @@ export function Choice({
             <Select.Viewport>
               {opts.map((opt) => (
                 <Select.Item key={opt.value} value={opt.value} className="menu-item">
-                  {opt.icon && <Item name={opt.icon} size={20} />}
                   <Select.ItemText>{opt.label}</Select.ItemText>
                   <Select.ItemIndicator className="indicator">
                     <Check size={15} />
@@ -324,6 +320,7 @@ type TextProps = {
   maxLength?: number;
   hideLabel?: boolean;
   suggestions?: string[];
+  prefix?: ReactNode;
   suffix?: ReactNode;
 };
 export function TextField({
@@ -341,6 +338,7 @@ export function TextField({
   maxLength,
   hideLabel,
   suggestions,
+  prefix,
   suffix,
 }: TextProps) {
   const id = useId();
@@ -372,6 +370,7 @@ export function TextField({
           "field" + (mono ? " mono" : "") + (error ? " invalid" : "") + (multiline ? " multiline" : "")
         }
       >
+        {prefix}
         {multiline ? (
           <textarea {...props} rows={3} />
         ) : (
@@ -470,101 +469,141 @@ const suggested = [
   "amethyst_shard",
 ];
 const ordered = [...new Set([...suggested, ...materials])];
+// Mounted only while its popup is open, so closed fields don't search the catalog.
+function ItemSearch({
+  value,
+  choose,
+  items,
+  note,
+}: {
+  value: string;
+  choose: (key: string) => void;
+  items: string[];
+  note: string;
+}) {
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(72);
+  const term = materialKey(query.trim());
+  const results = items.filter((key) => key.includes(term));
+  return (
+    <>
+      <label className="field">
+        <Search size={15} />
+        <input
+          placeholder="Find a material…"
+          aria-label="Find a material"
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setLimit(72);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && results[0]) {
+              e.preventDefault();
+              choose(results[0]);
+            }
+          }}
+        />
+      </label>
+      <div
+        className="material-grid"
+        key={query}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollTop + el.clientHeight > el.scrollHeight - 38) setLimit((v) => v + 72);
+        }}
+      >
+        {results.slice(0, limit).map((key) => {
+          const name = titleCase(key);
+          const release = releaseOf(key);
+          return (
+            <Tip key={key} text={release ? name + " · Java " + release + " or newer" : name}>
+              <button
+                type="button"
+                aria-label={release ? name + ", " + release + "+" : name}
+                aria-pressed={key === materialKey(value)}
+                onClick={() => choose(key)}
+              >
+                <Item name={key} size={24} />
+                {release && <small className="release">{release}+</small>}
+              </button>
+            </Tip>
+          );
+        })}
+      </div>
+      {!results.length ? (
+        <p>No matching materials</p>
+      ) : (
+        <small>
+          {results.length.toLocaleString("en-US")} materials · {note}
+        </small>
+      )}
+    </>
+  );
+}
+// Every field that takes an item opens this search. The trigger is the field's own.
+export function ItemPicker({
+  value,
+  pick,
+  items = ordered,
+  align = "end",
+  note = "Java Edition",
+  children,
+}: {
+  value: string;
+  pick: (key: string) => void;
+  items?: string[];
+  align?: "start" | "end";
+  note?: string;
+  children: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  function choose(key: string) {
+    pick(key);
+    setOpen(false);
+  }
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      {children}
+      <Popover.Portal>
+        <Popover.Content align={align} sideOffset={6} collisionPadding={12} className="popup materials">
+          <ItemSearch {...{ value, choose, items, note }} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
 export function Material({
   value,
   change,
   label = "Material",
   ariaLabel,
+  items,
+  icon = value,
 }: {
   value: string;
   change: (name: string) => void;
   label?: string;
   ariaLabel?: string;
+  items?: string[];
+  icon?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(72);
-  const results = ordered.filter((key) => key.includes(materialKey(query.trim())));
   const release = releaseOf(value);
-  function pick(key: string) {
-    change(key.toUpperCase());
-    setOpen(false);
-  }
   return (
     <div className="control">
       <span className="field-name">{label}</span>
-      <Popover.Root
-        open={open}
-        onOpenChange={(state) => {
-          setOpen(state);
-          setQuery("");
-          setLimit(72);
-        }}
-      >
+      <ItemPicker value={value} pick={(key) => change(key.toUpperCase())} items={items}>
         <Popover.Trigger type="button" className="field choice" aria-label={ariaLabel ?? label}>
           <span>
-            <Item name={value} />
+            <Item name={icon} />
             {titleCase(materialKey(value))}
             {release && <small className="release">{release}+</small>}
           </span>
           <ChevronDown size={15} />
         </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="popup materials">
-            <label className="field">
-              <Search size={15} />
-              <input
-                placeholder="Find a material…"
-                aria-label="Find a material"
-                autoComplete="off"
-                spellCheck={false}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setLimit(72);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && results[0]) {
-                    e.preventDefault();
-                    pick(results[0]);
-                  }
-                }}
-              />
-            </label>
-            <div
-              className="material-grid"
-              key={query}
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                if (el.scrollTop + el.clientHeight > el.scrollHeight - 38) setLimit((v) => v + 72);
-              }}
-            >
-              {results.slice(0, limit).map((key) => {
-                const name = titleCase(key);
-                const release = releaseOf(key);
-                return (
-                  <Tip key={key} text={release ? name + " · Java " + release + " or newer" : name}>
-                    <button
-                      type="button"
-                      aria-label={release ? name + ", " + release + "+" : name}
-                      aria-pressed={key === materialKey(value)}
-                      onClick={() => pick(key)}
-                    >
-                      <Item name={key} size={24} />
-                      {release && <small className="release">{release}+</small>}
-                    </button>
-                  </Tip>
-                );
-              })}
-            </div>
-            {!results.length ? (
-              <p>No matching materials</p>
-            ) : (
-              <small>{results.length.toLocaleString("en-US")} materials · Java Edition</small>
-            )}
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+      </ItemPicker>
     </div>
   );
 }

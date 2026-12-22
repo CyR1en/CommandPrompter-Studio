@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Boxes, Check, PackageOpen, Search, Trash2 } from "lucide-react";
+import { Boxes, Check, ChevronDown, PackageOpen, Search, Trash2 } from "lucide-react";
 import { usePack } from "../pack/PackContext";
 import { itemKey, resolveIcon, type PreviewItem } from "../pack/models";
-import { materials, ModelIcon } from "../preview/Item";
-import { IconButton, TextField } from "./Controls";
+import { materials, ModelIcon, releaseOf } from "../preview/Item";
+import { IconButton, ItemPicker, TextField } from "./Controls";
 
 function count(value: number, noun: string) {
   return value.toLocaleString("en-US") + " " + noun + (value === 1 ? "" : "s");
@@ -266,6 +266,7 @@ export function ModelField({
 }) {
   const { pack } = usePack();
   const preview = resolveIcon(pack, item);
+  const release = item.item_model && releaseOf(item.item_model);
   return (
     <TextField
       label={label}
@@ -274,7 +275,31 @@ export function ModelField({
       value={item.item_model}
       placeholder="pack:ui/icon"
       change={change}
-      suffix={<PackPicker item={item} kind="model" change={change} />}
+      prefix={
+        // Every item is also a model that any other item can use.
+        <ItemPicker
+          value={item.item_model ?? ""}
+          pick={(key) => change("minecraft:" + key)}
+          align="start"
+          note="Changes the look only"
+        >
+          <Popover.Trigger
+            type="button"
+            className="item-trigger"
+            aria-label={"Choose an item for " + (ariaLabel ?? label)}
+            title="Choose an item"
+          >
+            <ModelIcon item={item} size={20} />
+            <ChevronDown size={13} />
+          </Popover.Trigger>
+        </ItemPicker>
+      }
+      suffix={
+        <>
+          {release && <small className="release">{release}+</small>}
+          <PackPicker item={item} kind="model" change={change} />
+        </>
+      }
       hint={preview.kind === "fallback" ? preview.reason + " Showing the base item." : undefined}
     />
   );
